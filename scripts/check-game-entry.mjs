@@ -39,18 +39,31 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
     }
     await click('.option-' + mode)
     await click('.start-shift')
+    const advance = async ticks => {
+      const timer = [...intervals.values()].find(interval => interval.delay === 100)
+      for (let i = 0; i < ticks; i++) timer.run()
+      await wait()
+    }
+    await advance(10)
+    assert.equal(score(), 1)
     await key('Space')
     assert.ok(find('.spreadsheet'))
+    await click('.cola')
+    assert.equal(score(), 1.05)
+    await click('.coffee')
+    assert.equal(score(), 1.10)
     await key('Digit2')
     assert.ok(find('.equipped'))
+    await click('.tea')
+    assert.equal(score(), 1.20)
     await key('Digit1')
     assert.equal(find('.cola').disabled, mode !== 2)
     assert.equal(find('.phone').disabled, mode !== 2)
     if (mode !== 2) await key('Digit1')
-    for (const [id, base] of Object.entries({cola:5,coffee:5,noodles:5,spicy:5,chips:5,fish:10,tea:5})) {
+    for (const [id, base] of Object.entries({cola:0.05,coffee:0.05,noodles:5,spicy:5,chips:5,fish:10,tea:0.05})) {
       const prev = score()
       await click('.' + id)
-      assert.equal(score(), prev + base * multiplier * 2)
+      assert.equal(score(), Number((prev + base * (base === 0.05 ? 1 : multiplier) * 2).toFixed(2)))
       assert.ok(find('.' + id).disabled)
       if (id === 'cola') assert.equal(find('.coffee').disabled,false)
     }
