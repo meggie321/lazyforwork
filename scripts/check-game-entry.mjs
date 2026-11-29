@@ -44,10 +44,18 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       for (let i = 0; i < ticks; i++) timer.run()
       await wait()
     }
+    const suspicion = () => Number(find('#boss-suspicion').getAttribute('value'))
+    assert.equal(suspicion(),100)
     await advance(10)
+    const afterSecond = 100 - [0.5, 1, 5][mode]
+    assert.equal(suspicion(), afterSecond)
     assert.equal(score(), 1)
     await key('Space')
     assert.ok(find('.spreadsheet'))
+    await key('KeyT')
+    assert.equal(suspicion(), Math.min(100, afterSecond + 0.1))
+    await key('Enter')
+    assert.equal(suspicion(), Math.min(100, afterSecond + 0.6))
     await click('.cola')
     assert.equal(score(), 1.05)
     await click('.coffee')
@@ -85,7 +93,7 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       timer.run()
       await wait()
     }
-    assert.equal(await tour(), 0, 'All food, drinks and phone stored')
+    assert.equal(await tour(), mode === 2 ? 1 : 0, 'Only hard mode penalizes a low meter at a cleared desk')
     await key('Escape')
     assert.ok(find('.game-overlay'))
   } finally {
