@@ -20,9 +20,9 @@ const deskItems = [
 ] as const
 type DeskItem = (typeof deskItems)[number]
 type ItemId = DeskItem['id']
-type State={time:number;score:number;caught:number;work:boolean;stored:ItemId[];glasses:boolean;phase:number;next:number;side:number;toast:string;toastTime:number;wins:number;failed:boolean;ended:boolean;suspicion:number;usedGlasses:boolean;clutch:boolean}
-const initial=():State=>({time:300,score:0,caught:0,work:false,stored:[],glasses:false,phase:0,next:7,side:0,toast:'',toastTime:0,wins:0,failed:false,ended:false,suspicion:100,usedGlasses:false,clutch:false})
-function adjustSuspicion(value: number, change: number) {
+type State={time:number;score:number;caught:number;work:boolean;stored:ItemId[];glasses:boolean;phase:number;next:number;side:number;toast:string;toastTime:number;wins:number;failed:boolean;ended:boolean;trust:number;usedGlasses:boolean;clutch:boolean}
+const initial=():State=>({time:300,score:0,caught:0,work:false,stored:[],glasses:false,phase:0,next:7,side:0,toast:'',toastTime:0,wins:0,failed:false,ended:false,trust:100,usedGlasses:false,clutch:false})
+function adjustTrust(value: number, change: number) {
   return Math.max(0, Math.min(100, Math.round((value + change) * 100) / 100))
 }
 const inspectionMinimum = 50
@@ -31,7 +31,7 @@ function tooLow(value: number) {
 }
 function inspectionProblem(state: State) {
   const exposed = deskItems.some(item => item.violation && !state.stored.includes(item.id))
-  if (tooLow(state.suspicion)) return `怀疑值低于 ${inspectionMinimum}%`
+  if (tooLow(state.trust)) return `信任度低于 ${inspectionMinimum}%`
   if (exposed) return '桌面还有零食、饮料或手机'
   if (!state.work && !state.glasses) return '屏幕还在摸鱼'
   return ''
@@ -78,7 +78,7 @@ export default function BusyGame(){
      return {...state, work:!state.work}
    })
  }
- const workAction=(kind:'typing'|'enter')=>{if(!started||paused||g.ended||!g.work)return;beep(kind==='typing'?560:760);setG(s=>({...s,suspicion:adjustSuspicion(s.suspicion,kind==='typing'?0.1:0.5),toast:kind==='typing'?'假装打字 · 怀疑值 +0.1':'敲下回车 · 怀疑值 +0.5',toastTime:1.5}));setActionFx(kind);window.setTimeout(()=>setActionFx(''),420)}
+ const workAction=(kind:'typing'|'enter')=>{if(!started||paused||g.ended||!g.work)return;beep(kind==='typing'?560:760);setG(s=>({...s,trust:adjustTrust(s.trust,kind==='typing'?0.1:0.5),toast:kind==='typing'?'假装打字 · 信任度 +0.1':'敲下回车 · 信任度 +0.5',toastTime:1.5}));setActionFx(kind);window.setTimeout(()=>setActionFx(''),420)}
  const answerQte=(success:boolean)=>{if(!qte)return;setQte(null);if(success){beep(820);setQteWins(v=>v+1);setG(s=>({...s,score:s.score+25*config.multiplier*(s.glasses?2:1),toast:'反应及时！同事满意地走开了（+分）',toastTime:1.5}))}else setG(s=>({...s,toast:'跳过了同事的请求。',toastTime:1.5}))}
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(!started)return;if(['Space','Tab','Digit1','Digit2','Escape','KeyT','Enter'].includes(e.code)){e.preventDefault();if(e.repeat)return;if(e.code==='Escape')setPaused(p=>!p);else if(e.code==='KeyT')workAction('typing');else if(e.code==='Enter')workAction('enter');else action(e.code==='Digit1'?'drawer':e.code==='Digit2'?'glasses':'work')}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[g.ended,paused,mute,started,g.work])
  useEffect(() => {
@@ -86,7 +86,7 @@ export default function BusyGame(){
    const id = window.setInterval(() => setG(s => {
      if (s.ended) return s
      const n = {...s,
-       suspicion:adjustSuspicion(s.suspicion,-config.decay*tickMs/1000),
+       trust:adjustTrust(s.trust,-config.decay*tickMs/1000),
        time:Math.max(0,s.time-.1), next:s.next-.1, toastTime:Math.max(0,s.toastTime-.1),
        score:s.score + (s.work ? 0 : arcadePointsPerSecond*tickMs/1000*(s.glasses?2:1)),
      }
@@ -136,9 +136,9 @@ export default function BusyGame(){
  useEffect(()=>{let nextStep=0,nextBeat=0,foot=0;const id=window.setInterval(()=>{const f=audioFlags.current;if(!f.started||f.paused||f.mute||!f.danger){nextStep=0;nextBeat=0;return}const now=Date.now(),near=f.phase>=3?1:Math.max(0,f.progress);const stepGap=f.phase===1?900:Math.max(280,720-near*420);if(now>=nextStep){beep(foot++%2?112:88,.08,.014+near*.018);nextStep=now+stepGap}if(f.phase>=2&&now>=nextBeat){beep(64,.13,.016+near*.026);window.setTimeout(()=>beep(56,.11,.013+near*.022),145);nextBeat=now+Math.max(410,1050-near*520)}},80);return()=>window.clearInterval(id)},[])
  const danger=g.phase>0&&g.phase<4;const bossProgress=g.phase===2?1-g.next/(Math.max(1.4,3-Math.floor((300-g.time)/60)*.3)*config.pace):g.phase===3?1:g.phase===4?Math.max(0,g.next/2.5):0;audioFlags.current={mute,started,paused,danger,phase:g.phase,progress:bossProgress,side:g.side}
  return <main className="replica-page"><div className="replica-wrap" ref={host} style={{height:1080*scale}}><div className="replica" style={{transform:`scale(${scale})`}}>
- <header className="hud"><div className="mode"><i/>{config.name} <b>×{config.multiplier}</b></div><div className="countdown">下班倒计时 <strong>{Math.floor(g.time/60).toString().padStart(2,'0')}:{Math.floor(g.time%60).toString().padStart(2,'0')}</strong></div><div className="violations">违规警告：{[1,2,3].map(i=><span key={i} className={g.caught>=i?'active':''}>{i}</span>)}</div><div className={`suspicion-meter ${tooLow(g.suspicion) ? 'low' : ''}`}>
-   <label htmlFor="boss-suspicion">老板怀疑值 <strong>{g.suspicion}%</strong></label>
-   <meter id="boss-suspicion" min={0} max={100} value={g.suspicion}/>
+ <header className="hud"><div className="mode"><i/>{config.name} <b>×{config.multiplier}</b></div><div className="countdown">下班倒计时 <strong>{Math.floor(g.time/60).toString().padStart(2,'0')}:{Math.floor(g.time%60).toString().padStart(2,'0')}</strong></div><div className="violations">违规警告：{[1,2,3].map(i=><span key={i} className={g.caught>=i?'active':''}>{i}</span>)}</div><div className={`trust-meter ${tooLow(g.trust) ? 'low' : ''}`}>
+   <label htmlFor="boss-trust">老板信任度 <strong>{g.trust}%</strong></label>
+   <meter id="boss-trust" min={0} max={100} value={g.trust}/>
    <small>巡查需 ≥ {inspectionMinimum}%</small>
  </div><div className="score"><Flame size={25}/><span>摸鱼积分</span><strong>{formatScore(g.score)}</strong></div><button className="sound" onClick={()=>setMute(v=>!v)} aria-label="切换声音">{mute?<VolumeX/>:<Volume2/>}</button></header>
  <section className="hall"><div className="hall-art"/><div className="boss-erase"/>{g.phase>=2&&<div className={`walking-boss ${g.side?'from-right':''}`} style={{left:g.side?1220-bossProgress*360:-160+bossProgress*510}}><img className="boss-sprite" src="/sprites/boss-clean.png" alt=""/></div>}{danger&&<div className="warning-pill">ϟ 【心跳加速 · 脚步逼近中】切到工作屏，收好零食、饮料和手机！</div>}{qte&&!paused&&!g.ended&&<div className="qte-card"><strong>突发事件 · {qte.remaining.toFixed(1)}s</strong><span>{qte.text}</span><div><button onClick={()=>answerQte(true)}>立刻回应　+分</button><button onClick={()=>answerQte(false)}>忙着工作　跳过</button></div></div>}{g.toastTime>0&&<div className={`toast ${g.toast.includes('违规警告')?'bad':''}`}>{g.toast}</div>}<div className="hall-shade"/></section>

@@ -44,18 +44,18 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       for (let i = 0; i < ticks; i++) timer.run()
       await wait()
     }
-    const suspicion = () => Number(find('#boss-suspicion').getAttribute('value'))
-    assert.equal(suspicion(),100)
+    const trust = () => Number(find('#boss-trust').getAttribute('value'))
+    assert.equal(trust(),100)
     await advance(10)
     const afterSecond = 100 - [0.5, 1, 5][mode]
-    assert.equal(suspicion(), afterSecond)
+    assert.equal(trust(), afterSecond)
     assert.equal(score(), 1)
     await key('Space')
     assert.ok(find('.spreadsheet'))
     await key('KeyT')
-    assert.equal(suspicion(), Math.min(100, afterSecond + 0.1))
+    assert.equal(trust(), Math.min(100, afterSecond + 0.1))
     await key('Enter')
-    assert.equal(suspicion(), Math.min(100, afterSecond + 0.6))
+    assert.equal(trust(), Math.min(100, afterSecond + 0.6))
     await click('.cola')
     assert.equal(score(), 1.05)
     await click('.coffee')
@@ -98,14 +98,14 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       // Work screen, glasses equipped, all prohibited items stored.
       // Approach the shared threshold before an inspection and advance one game tick at a time.
       const timer = [...intervals.values()].find(interval => interval.delay === 100)
-      while (suspicion() > 51) await advance(10)
+      while (trust() > 51) await advance(10)
       for (let i=0; i<400 && find('.violations').querySelectorAll('.active').length<2; i++) {
         timer.run()
         await wait()
       }
-      assert.ok(suspicion() > 0 && suspicion() < 50)
+      assert.ok(trust() > 0 && trust() < 50)
       assert.equal(find('.violations').querySelectorAll('.active').length,2)
-      assert.match(find('.toast').textContent,/怀疑值低于 50%.*违规/)
+      assert.match(find('.toast').textContent,/信任度低于 50%.*违规/)
       const penalized = score()
       await advance(24)
       assert.equal(score(),penalized,'No success bonus for a failed inspection')

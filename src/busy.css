@@ -21,7 +21,7 @@
 .control-bar button:disabled, .drawer:disabled { opacity: .55; cursor: default; }
 .snack-tray button { touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }
 
-.suspicion-meter{min-width:155px;display:grid;line-height:1.1;color:#ddd;font-size:15px}.suspicion-meter label{display:flex;justify-content:space-between;gap:10px}.suspicion-meter strong{font-variant-numeric:tabular-nums}.suspicion-meter meter{width:100%;height:12px}.suspicion-meter small{color:#d7b777;font-size:12px}.suspicion-meter.low strong{color:#ff907f}
+.trust-meter{min-width:155px;display:grid;line-height:1.1;color:#ddd;font-size:15px}.trust-meter label{display:flex;justify-content:space-between;gap:10px}.trust-meter strong{font-variant-numeric:tabular-nums}.trust-meter meter{width:100%;height:12px}.trust-meter small{color:#d7b777;font-size:12px}.trust-meter.low strong{color:#ff907f}
 
 /* Reuse the clean slats immediately below the baked-in alert in the office photo. */
 .hall-art::before{content:"";position:absolute;left:465px;top:0;width:505px;height:66px;background:inherit;background-position:-487px -163px}
