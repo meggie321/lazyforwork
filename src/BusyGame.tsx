@@ -25,18 +25,19 @@ const initial=():State=>({time:300,score:0,caught:0,work:false,stored:[],glasses
 function adjustSuspicion(value: number, change: number) {
   return Math.max(0, Math.min(100, Math.round((value + change) * 100) / 100))
 }
-function tooLow(value: number, minimum: number) {
-  return value === 0 || value < minimum
+const inspectionMinimum = 50
+function tooLow(value: number) {
+  return value < inspectionMinimum
 }
-function inspectionProblem(state: State, minimum: number) {
+function inspectionProblem(state: State) {
   const exposed = deskItems.some(item => item.violation && !state.stored.includes(item.id))
-  if (tooLow(state.suspicion, minimum)) return state.suspicion === 0 ? '怀疑值为 0%' : '怀疑值低于 50%'
+  if (tooLow(state.suspicion)) return `怀疑值低于 ${inspectionMinimum}%`
   if (exposed) return '桌面还有零食、饮料或手机'
   if (!state.work && !state.glasses) return '屏幕还在摸鱼'
   return ''
 
 }
-const modes=[{name:'轻松实习',multiplier:1,pace:1.35,decay:0.5,minimum:0,description:'巡查间隔长、移动稍慢、单走廊巡查，新手放心摸。',note:'推荐新手体验',icon:Coffee},{name:'常态打工',multiplier:1.5,pace:1,decay:1,minimum:0,description:'标准巡视频率与渐进难度，平衡手速与策略收益。',note:'经典挑战标准',icon:Flame},{name:'魔鬼周五',multiplier:2,pace:.65,decay:5,minimum:50,description:'老板来得更快。零食饮料须逐件长按收起。',note:'极限手速挑战',icon:ShieldAlert}]
+const modes=[{name:'轻松实习',multiplier:1,pace:1.35,decay:0.5,description:'巡查间隔长、移动稍慢、单走廊巡查，新手放心摸。',note:'推荐新手体验',icon:Coffee},{name:'常态打工',multiplier:1.5,pace:1,decay:1,description:'标准巡视频率与渐进难度，平衡手速与策略收益。',note:'经典挑战标准',icon:Flame},{name:'魔鬼周五',multiplier:2,pace:.65,decay:5,description:'老板来得更快。零食饮料须逐件长按收起。',note:'极限手速挑战',icon:ShieldAlert}]
 const rows=['企业云服务基础设施迭代','自动化客户运营与转化链路','数据合规与安全漏洞阻断系统','跨部门协作效率提升攻坚工程','AI 工程化产研效能平台研发','海外本地化支付与清算接入','核心用户增长与体验优化']
 export default function BusyGame(){
  const [started,setStarted]=useState(false),[mode,setMode]=useState(1);const config=modes[mode];
@@ -92,7 +93,7 @@ export default function BusyGame(){
      const level = Math.floor((300-s.time)/60)
      const arriving = s.phase === 2 && n.next <= 0
      if ((arriving || s.phase === 3) && !s.failed) {
-       const reason = inspectionProblem(n, config.minimum)
+       const reason = inspectionProblem(n)
        if (reason) {
          n.failed = true
          n.caught++
@@ -135,10 +136,10 @@ export default function BusyGame(){
  useEffect(()=>{let nextStep=0,nextBeat=0,foot=0;const id=window.setInterval(()=>{const f=audioFlags.current;if(!f.started||f.paused||f.mute||!f.danger){nextStep=0;nextBeat=0;return}const now=Date.now(),near=f.phase>=3?1:Math.max(0,f.progress);const stepGap=f.phase===1?900:Math.max(280,720-near*420);if(now>=nextStep){beep(foot++%2?112:88,.08,.014+near*.018);nextStep=now+stepGap}if(f.phase>=2&&now>=nextBeat){beep(64,.13,.016+near*.026);window.setTimeout(()=>beep(56,.11,.013+near*.022),145);nextBeat=now+Math.max(410,1050-near*520)}},80);return()=>window.clearInterval(id)},[])
  const danger=g.phase>0&&g.phase<4;const bossProgress=g.phase===2?1-g.next/(Math.max(1.4,3-Math.floor((300-g.time)/60)*.3)*config.pace):g.phase===3?1:g.phase===4?Math.max(0,g.next/2.5):0;audioFlags.current={mute,started,paused,danger,phase:g.phase,progress:bossProgress,side:g.side}
  return <main className="replica-page"><div className="replica-wrap" ref={host} style={{height:1080*scale}}><div className="replica" style={{transform:`scale(${scale})`}}>
- <header className="hud"><div className="mode"><i/>{config.name} <b>×{config.multiplier}</b></div><div className="countdown">下班倒计时 <strong>{Math.floor(g.time/60).toString().padStart(2,'0')}:{Math.floor(g.time%60).toString().padStart(2,'0')}</strong></div><div className="violations">违规警告：{[1,2,3].map(i=><span key={i} className={g.caught>=i?'active':''}>{i}</span>)}</div><div className={`suspicion-meter ${tooLow(g.suspicion, config.minimum) ? 'low' : ''}`}>
+ <header className="hud"><div className="mode"><i/>{config.name} <b>×{config.multiplier}</b></div><div className="countdown">下班倒计时 <strong>{Math.floor(g.time/60).toString().padStart(2,'0')}:{Math.floor(g.time%60).toString().padStart(2,'0')}</strong></div><div className="violations">违规警告：{[1,2,3].map(i=><span key={i} className={g.caught>=i?'active':''}>{i}</span>)}</div><div className={`suspicion-meter ${tooLow(g.suspicion) ? 'low' : ''}`}>
    <label htmlFor="boss-suspicion">老板怀疑值 <strong>{g.suspicion}%</strong></label>
    <meter id="boss-suspicion" min={0} max={100} value={g.suspicion}/>
-   <small>{config.minimum ? "巡查需 ≥ 50%" : "巡查需 > 0%"}</small>
+   <small>巡查需 ≥ {inspectionMinimum}%</small>
  </div><div className="score"><Flame size={25}/><span>摸鱼积分</span><strong>{formatScore(g.score)}</strong></div><button className="sound" onClick={()=>setMute(v=>!v)} aria-label="切换声音">{mute?<VolumeX/>:<Volume2/>}</button></header>
  <section className="hall"><div className="hall-art"/><div className="boss-erase"/>{g.phase>=2&&<div className={`walking-boss ${g.side?'from-right':''}`} style={{left:g.side?1220-bossProgress*360:-160+bossProgress*510}}><img className="boss-sprite" src="/sprites/boss-clean.png" alt=""/></div>}{danger&&<div className="warning-pill">ϟ 【心跳加速 · 脚步逼近中】切到工作屏，收好零食、饮料和手机！</div>}{qte&&!paused&&!g.ended&&<div className="qte-card"><strong>突发事件 · {qte.remaining.toFixed(1)}s</strong><span>{qte.text}</span><div><button onClick={()=>answerQte(true)}>立刻回应　+分</button><button onClick={()=>answerQte(false)}>忙着工作　跳过</button></div></div>}{g.toastTime>0&&<div className={`toast ${g.toast.includes('违规警告')?'bad':''}`}>{g.toast}</div>}<div className="hall-shade"/></section>
  <section className="desktop"><div className="monitor"><div className="monitor-title"><div className="window-dots"><i/><i/><i/></div><b>【办公自动化终端】</b><span>{g.work?'Q4财报核心指标分析及预算分解表.xlsx':'快乐摸鱼 · 下班前的最后一局'}</span><Code2 size={21}/><Mail size={20}/></div>{g.work?<div className="spreadsheet"><div className="excel-title">Excel - 2026年Q4战略经营目标与损益平衡核算.xlsx <span>已保存</span></div><div className="formula">[公式] =SUM(C2:C18)*1.15　[数据透视表] 已刷新</div><table><thead><tr><th>#</th><th>业务项目指标</th><th>目标预算(万)</th><th>完成进度</th><th>评级</th></tr></thead><tbody>{rows.map((row,i)=><tr key={row}><td>{i+1}</td><td>{row}</td><td>{['1,280.00','840.50','420.00','310.00','2,150.00','695.00','980.00'][i]}</td><td>{[86,72,95,68,82,78,90][i]}%</td><td>{i%2?'执行中':'优秀'}</td></tr>)}</tbody></table><div className="sheet-tabs">Sheet1: 经营大盘 | Sheet2: 预算明细 | Sheet3: 成本穿透 <span>计算模式：自动</span></div></div>:<div className="slacking-screen"><div className="arcade-top">OFFICE ARCADE <span>摸鱼进行中 · 每秒 +{arcadePointsPerSecond*(g.glasses?2:1)} 分</span></div><div className="pixel-sun"/><div className="pixel-cloud">☁</div><div className="arcade-title">再 玩 一 局<span>工作什么的，等会再说。</span></div><div className="pixel-ground"/><div className="pixel-player">♟</div><div className="arcade-score">HIGH SCORE　{formatScore(g.score).padStart(6,'0')}</div></div>}<div className="terminal-status"><span>⊞ START</span><b>▪ {g.work?'正在全神贯注工作中':'正在快乐摸鱼中'}</b>{g.work&&<div className={`work-actions ${actionFx}`}><button onClick={()=>workAction('typing')}>⌨ 打字 [T] +0.1</button><button onClick={()=>workAction('enter')}>↵ 回车 [Enter] +0.5</button></div>}<time>17:{Math.floor(60-g.time/5).toString().padStart(2,'0')}</time></div></div>

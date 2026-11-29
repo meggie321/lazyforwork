@@ -93,19 +93,19 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       timer.run()
       await wait()
     }
-    assert.equal(await tour(), mode === 2 ? 1 : 0, 'Only hard mode penalizes a low meter at a cleared desk')
+    assert.equal(await tour(), mode === 2 ? 1 : 0, 'The second patrol uses the same minimum with different decay rates')
     if (mode !== 2) {
       // Work screen, glasses equipped, all prohibited items stored.
-      // Reach zero just before an inspection and advance one game tick at a time.
+      // Approach the shared threshold before an inspection and advance one game tick at a time.
       const timer = [...intervals.values()].find(interval => interval.delay === 100)
-      while (suspicion() > 1) await advance(10)
+      while (suspicion() > 51) await advance(10)
       for (let i=0; i<400 && find('.violations').querySelectorAll('.active').length<2; i++) {
         timer.run()
         await wait()
       }
-      assert.equal(suspicion(),0)
+      assert.ok(suspicion() > 0 && suspicion() < 50)
       assert.equal(find('.violations').querySelectorAll('.active').length,2)
-      assert.match(find('.toast').textContent,/怀疑值为 0%.*违规/)
+      assert.match(find('.toast').textContent,/怀疑值低于 50%.*违规/)
       const penalized = score()
       await advance(24)
       assert.equal(score(),penalized,'No success bonus for a failed inspection')
