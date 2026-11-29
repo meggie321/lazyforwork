@@ -7,6 +7,8 @@ const arcadePointsPerSecond = 1
 const sipPoints = 0.05
 const tickMs = 100
 const shiftSeconds = 300
+const clipPaths = { woodfish: '/audio/woodfish.wav', heartbeat: '/audio/boss-heartbeat.wav' } as const
+type ClipName = keyof typeof clipPaths
 const fullNeed = 10
 const thirstTick = 5_000 / tickMs
 const hungerTick = 10_000 / tickMs
@@ -61,17 +63,57 @@ const rows=['企业云服务基础设施迭代','自动化客户运营与转化�
 export default function BusyGame(){
  const [started,setStarted]=useState(false),[mode,setMode]=useState(1);const config=modes[mode];
  const [g,setG]=useState(initial),[mute,setMute]=useState(false),[paused,setPaused]=useState(false),[scale,setScale]=useState(1);const host=useRef<HTMLDivElement>(null),audio=useRef<AudioContext|null>(null),audioFlags=useRef({mute:false,started:false,paused:false,danger:false,phase:0,progress:0,side:0});
+ const buffers = useRef<Partial<Record<ClipName, Promise<AudioBuffer>>>>({})
+ const stopWoodfish = useRef<() => void>(() => {})
  const [qte,setQte]=useState<{text:string;remaining:number}|null>(null),[qteWait,setQteWait]=useState(24),[qteWins,setQteWins]=useState(0),[actionFx,setActionFx]=useState('');
 
  useEffect(()=>{const resize=()=>{if(host.current)setScale(host.current.clientWidth/1426)};resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[])
  const beep=(frequency:number,duration=.15,volume=.04)=>{if(audioFlags.current.mute)return;try{const a=audio.current||(audio.current=new AudioContext());void a.resume();const osc=a.createOscillator(),gain=a.createGain();osc.connect(gain);gain.connect(a.destination);osc.frequency.value=frequency;gain.gain.setValueAtTime(volume,a.currentTime);gain.gain.exponentialRampToValueAtTime(.001,a.currentTime+duration);osc.start();osc.stop(a.currentTime+duration)}catch{}}
+ const loadClip = (name: ClipName, context: AudioContext) => {
+   return buffers.current[name] ??= fetch(clipPaths[name])
+     .then(response => {
+       if (!response.ok) throw Error('Could not load sound')
+       return response.arrayBuffer()
+     })
+     .then(bytes => context.decodeAudioData(bytes))
+     .catch(error => {
+       delete buffers.current[name]
+       throw error
+     })
+ }
+
+ const playClip = (name: ClipName) => {
+   const context = audio.current
+   let cancelled = false
+   let source: AudioBufferSourceNode | undefined
+   if (context && !audioFlags.current.mute) {
+     void loadClip(name, context).then(buffer => {
+       if (cancelled || audioFlags.current.mute) return
+       source = context.createBufferSource()
+       source.buffer = buffer
+       source.connect(context.destination)
+       source.onended = () => {
+         source?.disconnect()
+         source = undefined
+       }
+       source.start()
+     }).catch(() => {})
+   }
+   return () => { cancelled = true; source?.stop() }
+ }
+
  const manualOnly = mode === 2
  const allStored = g.stored.length === deskItems.length
  const drawerAvailable = !manualOnly || g.stored.length > 0
  const drawerLabel = manualOnly ? '摆回已收物品' : allStored ? '摆回桌面' : '一键收进抽屉'
  const useItem = (item: DeskItem, consume: boolean) => {
    if (!started || paused || g.ended) return
-   beep(500)
+   if (item.id === 'fish') {
+     stopWoodfish.current()
+     stopWoodfish.current = playClip('woodfish')
+   } else {
+     beep(500)
+   }
    setG(state => {
      if (state.ended || state.stored.includes(item.id)) return state
      const drink = item.id === 'cola' || item.id === 'coffee' || item.id === 'tea'
@@ -158,15 +200,37 @@ export default function BusyGame(){
    return () => window.clearInterval(id)
  },[paused,g.ended,started,config])
  useEffect(()=>{if(!started||paused||g.ended)return;const id=window.setInterval(()=>{if(qte){if(qte.remaining<=.1){setQte(null);setG(s=>({...s,toast:'错过了同事的请求。',toastTime:1.5}))}else setQte(e=>e?{...e,remaining:e.remaining-.1}:null)}else if(g.phase===0&&qteWait<=.1){setQte({text:Math.random()>.5?'同事借笔：递出记号笔，别让老板发现你在摸鱼！':'茶水间八卦：点头回应，顺便留意老板动向！',remaining:5});setQteWait(30+Math.random()*20);beep(640)}else setQteWait(v=>Math.max(0,v-.1))},100);return()=>clearInterval(id)},[started,paused,g.ended,g.phase,qte,qteWait])
- useEffect(()=>{let nextStep=0,nextBeat=0,foot=0;const id=window.setInterval(()=>{const f=audioFlags.current;if(!f.started||f.paused||f.mute||!f.danger){nextStep=0;nextBeat=0;return}const now=Date.now(),near=f.phase>=3?1:Math.max(0,f.progress);const stepGap=f.phase===1?900:Math.max(280,720-near*420);if(now>=nextStep){beep(foot++%2?112:88,.08,.014+near*.018);nextStep=now+stepGap}if(f.phase>=2&&now>=nextBeat){beep(64,.13,.016+near*.026);window.setTimeout(()=>beep(56,.11,.013+near*.022),145);nextBeat=now+Math.max(410,1050-near*520)}},80);return()=>window.clearInterval(id)},[])
+ useEffect(()=>{let nextStep=0,foot=0;const id=window.setInterval(()=>{const f=audioFlags.current;if(!f.started||f.paused||f.mute||!f.danger){nextStep=0;return}const now=Date.now(),near=f.phase>=3?1:Math.max(0,f.progress);const stepGap=f.phase===1?900:Math.max(280,720-near*420);if(now>=nextStep){beep(foot++%2?112:88,.08,.014+near*.018);nextStep=now+stepGap}},80);return()=>window.clearInterval(id)},[])
  const showApproachWarning = started && !paused && !g.ended && g.phase === 2
+ useEffect(() => {
+   if (started && !mute && audio.current) {
+     const context = audio.current
+     for (const name of ['woodfish', 'heartbeat'] as const) void loadClip(name, context).catch(() => {})
+   }
+ }, [started, mute])
+ useEffect(() => {
+   if (showApproachWarning && !mute) return playClip('heartbeat')
+ }, [showApproachWarning, mute])
+ useEffect(() => {
+   if (paused || mute || g.ended) stopWoodfish.current()
+   return () => stopWoodfish.current()
+ }, [paused, mute, g.ended])
+
  const danger=g.phase>0&&g.phase<4;const bossProgress=g.phase===2?1-g.next/(Math.max(1.4,3-Math.floor((shiftSeconds-g.time)/60)*.3)*config.pace):g.phase===3?1:g.phase===4?Math.max(0,g.next/2.5):0;audioFlags.current={mute,started,paused,danger,phase:g.phase,progress:bossProgress,side:g.side}
  return <main className="replica-page"><div className="replica-wrap" ref={host} style={{height:1080*scale}}><div className="replica" style={{transform:`scale(${scale})`}}>
  <header className="hud"><div className="mode"><i/>{config.name} <b>×{config.multiplier}</b></div><div className="countdown">下班倒计时 <strong>{Math.floor(g.time/60).toString().padStart(2,'0')}:{Math.floor(g.time%60).toString().padStart(2,'0')}</strong></div><div className="violations">违规警告：{[1,2,3].map(i=><span key={i} className={g.caught>=i?'active':''}>{i}</span>)}</div><div className={`trust-meter ${tooLow(g.trust) ? 'low' : ''}`}>
    <label htmlFor="boss-trust">老板信任度 <strong>{g.trust}%</strong></label>
    <meter id="boss-trust" min={0} max={100} value={g.trust}/>
    <small>巡查需 ≥ {inspectionMinimum}%</small>
- </div><div className="score"><Flame size={25}/><span>摸鱼积分</span><strong>{formatScore(g.score)}</strong></div><button className="sound" onClick={()=>setMute(v=>!v)} aria-label="切换声音">{mute?<VolumeX/>:<Volume2/>}</button></header>
+ </div><div className="score"><Flame size={25}/><span>摸鱼积分</span><strong>{formatScore(g.score)}</strong></div><button className="sound" onClick={()=>{
+   if (mute) {
+     try {
+       audio.current ??= new AudioContext()
+       void audio.current.resume().catch(() => {})
+     } catch {}
+   }
+   setMute(!mute)
+ }} aria-label="切换声音">{mute?<VolumeX/>:<Volume2/>}</button></header>
  <section className="hall"><div className="hall-art"/>
  {config.hunger && <div className="needs-panel">
    {config.thirst && <NeedMeter type="thirst" value={g.thirst}/>}
