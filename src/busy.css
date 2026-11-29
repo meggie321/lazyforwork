@@ -19,3 +19,4 @@
   transition-delay: 0s, 0s, .32s;
 }
 .control-bar button:disabled, .drawer:disabled { opacity: .55; cursor: default; }
+.snack-tray button { touch-action: manipulation; user-select: none; -webkit-touch-callout: none; }

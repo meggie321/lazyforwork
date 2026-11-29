@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Archive, Glasses, Volume2, VolumeX, Flame, Zap, Code2, Mail, Pause, RotateCcw, Play, Coffee, ShieldAlert, Keyboard, Sparkles } from 'lucide-react'
+import RulesPaper from './RulesPaper'
+import SnackButton from './SnackButton'
 import './busy.css'
 const arcadePointsPerSecond = 1
 const sipPoints = 0.05
@@ -24,7 +26,7 @@ function failsInspection(state: State) {
   const exposed = deskItems.some(item => item.violation && !state.stored.includes(item.id))
   return exposed || (!state.work && !state.glasses) || state.suspicion >= 70
 }
-const modes=[{name:'轻松实习',multiplier:1,pace:1.35,description:'巡查间隔长、移动稍慢、单走廊巡查，新手放心摸。',note:'推荐新手体验',icon:Coffee},{name:'常态打工',multiplier:1.5,pace:1,description:'标准巡视频率与渐进难度，平衡手速与策略收益。',note:'经典挑战标准',icon:Flame},{name:'魔鬼周五',multiplier:2,pace:.65,description:'老板来得更快。每件物品都要单独点一下收起。',note:'极限手速挑战',icon:ShieldAlert}]
+const modes=[{name:'轻松实习',multiplier:1,pace:1.35,description:'巡查间隔长、移动稍慢、单走廊巡查，新手放心摸。',note:'推荐新手体验',icon:Coffee},{name:'常态打工',multiplier:1.5,pace:1,description:'标准巡视频率与渐进难度，平衡手速与策略收益。',note:'经典挑战标准',icon:Flame},{name:'魔鬼周五',multiplier:2,pace:.65,description:'老板来得更快。零食饮料须逐件长按收起。',note:'极限手速挑战',icon:ShieldAlert}]
 const rows=['企业云服务基础设施迭代','自动化客户运营与转化链路','数据合规与安全漏洞阻断系统','跨部门协作效率提升攻坚工程','AI 工程化产研效能平台研发','海外本地化支付与清算接入','核心用户增长与体验优化']
 export default function BusyGame(){
  const [started,setStarted]=useState(false),[mode,setMode]=useState(1);const config=modes[mode];
@@ -37,7 +39,7 @@ export default function BusyGame(){
  const allStored = g.stored.length === deskItems.length
  const drawerAvailable = !manualOnly || g.stored.length > 0
  const drawerLabel = manualOnly ? '摆回已收物品' : allStored ? '摆回桌面' : '一键收进抽屉'
- const storeItem = (item: DeskItem) => {
+ const useItem = (item: DeskItem, consume: boolean) => {
    if (!started || paused || g.ended) return
    beep(500)
    setG(state => {
@@ -47,9 +49,9 @@ export default function BusyGame(){
      const points = base * (state.glasses ? 2 : 1)
      const equip = item.id === 'glasses'
      return {
-       ...state, stored:[...state.stored, item.id], score:state.score + points,
+       ...state, stored:consume ? state.stored : [...state.stored, item.id], score:state.score + points,
        glasses:equip || state.glasses, usedGlasses:equip || state.usedGlasses,
-       toast:equip ? '已戴上大眼墨镜' : `已收起${item.name}（+${formatScore(points)}分）`, toastTime:1.2,
+       toast:equip ? '已戴上大眼墨镜' : `${consume ? (drink ? '喝了一口' : '吃了一口') : '已收起'}${item.name}（+${formatScore(points)}分）`, toastTime:1.2,
      }
    })
  }
@@ -80,10 +82,17 @@ export default function BusyGame(){
    {deskItems.map(item => {
      const stored = g.stored.includes(item.id)
      const style = item.id === 'cola' || item.id === 'coffee' ? 'prop' : 'snack'
-     const label = item.id === 'glasses' ? '戴上大眼墨镜' : '收起' + item.name
-     return <button key={item.id} className={`${style} ${item.id} ${stored ? 'item-stored' : ''}`}
-       onClick={() => storeItem(item)} disabled={!started || paused || g.ended || stored}
-       aria-label={label} title={label}><img src={`/sprites/${item.id}.png`} alt=""/><span>{item.name}</span></button>
+     const edible = ['noodles','spicy','chips','tea','cola','coffee'].includes(item.id)
+     const label = edible ? item.name + '（短按吃喝，长按收起）' : item.id === 'glasses' ? '戴上大眼墨镜' : '收起' + item.name
+     const Button = edible ? SnackButton : 'button'
+     const holdProps = edible ? {onStore: () => {
+       setG(state => state.ended || state.stored.includes(item.id) ? state : {
+         ...state, stored:[...state.stored, item.id], toast:'已收起' + item.name, toastTime:1.2,
+       })
+     }} : {}
+     return <Button {...holdProps} key={item.id} className={`${style} ${item.id} ${stored ? 'item-stored' : ''}`}
+       onClick={() => useItem(item, edible)} disabled={!started || paused || g.ended || stored}
+       aria-label={label} title={label}><img draggable={false} src={`/sprites/${item.id}.png`} alt=""/><span>{item.name}</span></Button>
    })}
  </div>
  <button className={`drawer ${allStored ? 'closed' : ''}`} disabled={!drawerAvailable} onClick={()=>action('drawer')} aria-label={drawerLabel}>
@@ -92,6 +101,6 @@ export default function BusyGame(){
  {danger&&<><div className={`edge-alarm ${g.side?'right':''}`}/><div className="alert-icon">❗</div></>}
  <footer className="control-bar"><button disabled={!drawerAvailable} onClick={()=>action('drawer')}><Archive size={24}/>{drawerLabel} [1]</button><button onClick={()=>action('glasses')} className={g.glasses?'equipped':''}><Glasses size={24}/>{g.glasses?'摘下大眼墨镜':'戴大眼墨镜'} [2]</button><div className="player-state"><span>第一人称工位状态 · 怀疑值 {g.suspicion}%</span><b className={g.work?'':'slacking'}>▪ {g.glasses?'大眼墨镜 · 所有得分 ×2':g.work?'正在全神贯注伪装工作':'正在偷偷享受摸鱼时光'}</b></div><button className="switch-screen" onClick={()=>action('work')}><Zap size={35} fill="#ffcc29" color="#090909"/>{g.work?'切回摸鱼模式':'紧急切换工作'}（Space）</button><button className="pause-mini" onClick={()=>setPaused(p=>!p)} aria-label="暂停">{paused?<Play size={15}/>:<Pause size={15}/>}</button></footer>
  {(paused||g.ended)&&<div className="game-overlay"><div><span>假 装 很 忙</span><h1>{g.ended?(g.caught>=3?'摸鱼被抓，今日露馅！':g.score>=500?'准时下班 · 摸鱼大师':'终于下班了！'):'茶歇时间'}</h1><p>{g.ended?`摸鱼积分 ${formatScore(g.score)}　成功伪装 ${g.wins} 次　违规 ${g.caught} 次`:'游戏已暂停，按 Esc 继续'}</p>{g.ended&&<div className="achievement-list">{g.wins>=3&&<b>🏆 影帝打工人</b>}{g.clutch&&<b>⏱ 极限压哨</b>}{g.usedGlasses&&<b>🕶️ 伪装大师</b>}{qteWins>=3&&<b>🤝 社交达人</b>}{g.caught===0&&<b>✨ 零违规</b>}</div>}<button onClick={()=>{if(g.ended){setG(initial());setStarted(false);setQte(null);setQteWins(0);setQteWait(24)}setPaused(false)}}>{g.ended?<RotateCcw size={19}/>:<Play size={19}/>} {g.ended?'重新上班':'继续游戏'}</button></div></div>}
- {!started&&<div className="entry-screen"><section className="entry-panel" aria-label="游戏难度选择"><div className="entry-tag"><Sparkles size={21}/>第一人称工位视角 · 心跳反应模拟</div><h1>假装很忙</h1><p className="entry-subtitle">PRETEND TO BE BUSY · 抽屉物理收纳 &amp; 动态心跳脚步声</p><div className="difficulty-heading"><strong><Zap size={21}/>【请选择巡查难度模式】</strong><span>不同模式对应专属积分结算倍率</span></div><div className="difficulty-options">{modes.map((item,i)=>{const Icon=item.icon;return <button key={item.name} className={`difficulty-option option-${i} ${mode===i?'selected':''}`} onClick={()=>setMode(i)} aria-pressed={mode===i}><div><strong><Icon size={21}/>{item.name}</strong><span>{item.multiplier.toFixed(1)}x倍率</span></div><p>{item.description}</p><small>• {item.note}</small></button>})}</div><div className="entry-shortcuts"><div><Keyboard size={23}/>【第一人称工位快捷键】</div><p>• 一键切屏（工作 ⇋ 摸鱼）：<b>空格键 Space</b> • 点物品逐件收起　<b>1</b> {manualOnly?'摆回桌面':'全收 / 摆回'} • 大眼伪装墨镜：<b>数字键 2</b></p></div><button className="start-shift" onClick={()=>{beep(600);setG({...initial(),next:7*config.pace});setPaused(false);setStarted(true)}}><Play size={25} fill="currentColor"/>以「{config.name}」模式打卡开工</button></section></div>}
- </div></div>{started&&<p className="outside-hint">SPACE 切屏　·　{manualOnly?'点击逐件收起 · 1 摆回桌面':'点击逐件收起 · 1 全收 / 摆回'}　·　2 大眼伪装　·　ESC 暂停　｜　坚持到下班，别被老板发现。</p>}</main>
+ {!started&&<div className="entry-screen"><section className="entry-panel" aria-label="游戏难度选择"><RulesPaper/><div className="entry-tag"><Sparkles size={21}/>第一人称工位视角 · 心跳反应模拟</div><h1>假装很忙</h1><p className="entry-subtitle">PRETEND TO BE BUSY · 抽屉物理收纳 &amp; 动态心跳脚步声</p><div className="difficulty-heading"><strong><Zap size={21}/>【请选择巡查难度模式】</strong><span>不同模式对应专属积分结算倍率</span></div><div className="difficulty-options">{modes.map((item,i)=>{const Icon=item.icon;return <button key={item.name} className={`difficulty-option option-${i} ${mode===i?'selected':''}`} onClick={()=>setMode(i)} aria-pressed={mode===i}><div><strong><Icon size={21}/>{item.name}</strong><span>{item.multiplier.toFixed(1)}x倍率</span></div><p>{item.description}</p><small>• {item.note}</small></button>})}</div><div className="entry-shortcuts"><div><Keyboard size={23}/>【第一人称工位快捷键】</div><p>• 一键切屏（工作 ⇋ 摸鱼）：<b>空格键 Space</b> • 短按吃喝，长按收起　<b>1</b> {manualOnly?'摆回桌面':'全收 / 摆回'} • 大眼伪装墨镜：<b>数字键 2</b></p></div><button className="start-shift" onClick={()=>{beep(600);setG({...initial(),next:7*config.pace});setPaused(false);setStarted(true)}}><Play size={25} fill="currentColor"/>以「{config.name}」模式打卡开工</button></section></div>}
+ </div></div>{started&&<p className="outside-hint">SPACE 切屏　·　{manualOnly?'短按吃喝 · 长按收起 · 1 摆回桌面':'短按吃喝 · 长按收起 · 1 全收 / 摆回'}　·　2 大眼伪装　·　ESC 暂停　｜　坚持到下班，别被老板发现。</p>}</main>
 }

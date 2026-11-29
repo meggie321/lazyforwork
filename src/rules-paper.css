@@ -1,0 +1,14 @@
+.entry-panel .paper-ball{position:absolute;top:18px;right:32px;display:grid;justify-items:center;gap:2px;padding:4px 8px;border:0;background:transparent;color:#ffe3af;cursor:pointer;font:16px/1.4 "Microsoft YaHei",sans-serif}
+.paper-ball img{width:91px;height:82px;object-fit:contain;filter:drop-shadow(2px 4px 4px #0008);transition:transform .2s}
+.paper-ball:hover img,.paper-ball:focus-visible img{transform:rotate(-7deg)}
+.paper-ball span{border-bottom:1px dotted #ceac76}
+dialog.rules-reader{position:fixed;inset:0;margin:auto;padding:0;border:0;width:min(650px,94vw,75vh);max-height:94dvh;color:#302c24;background:#faf6e9;box-shadow:0 16px 70px #0009;text-align:left}
+.rules-reader[open]{display:flex;flex-direction:column;animation:unfold-paper .24s ease-out}
+.rules-reader::backdrop{background:#100e0bcc}
+.rules-reader iframe{display:block;width:100%;height:min(132vw,84dvh,920px);border:0}
+.paper-tools{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#34312c;font:14px/1.4 "Microsoft YaHei",sans-serif}
+.paper-tools a,.paper-tools button{color:#fff1cf}
+.paper-tools button{padding:6px 10px;background:transparent;border:1px solid #857963;cursor:pointer}
+@keyframes unfold-paper{from{opacity:.3;transform:scale(.85) rotate(-3deg)}}
+@media(prefers-reduced-motion:reduce){.rules-reader[open],.paper-ball img{animation:none;transition:none}}
+

@@ -64,6 +64,17 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       const prev = score()
       await click('.' + id)
       assert.equal(score(), Number((prev + base * (base === 0.05 ? 1 : multiplier) * 2).toFixed(2)))
+      if (id !== 'fish') {
+        const button = find('.' + id)
+        assert.equal(button.disabled, false)
+        const afterSnack = score()
+        button.dispatchEvent(new window.MouseEvent('pointerdown', {button:0, bubbles:true}))
+        await new Promise(resolve => setTimeout(resolve, 550))
+        button.dispatchEvent(new window.MouseEvent('pointerup', {bubbles:true}))
+        button.dispatchEvent(new window.MouseEvent('click', {detail:1, bubbles:true}))
+        await wait()
+        assert.equal(score(), afterSnack)
+      }
       assert.ok(find('.' + id).disabled)
       if (id === 'cola') assert.equal(find('.coffee').disabled,false)
     }
