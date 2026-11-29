@@ -49,7 +49,7 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
     const trust = () => Number(find('#boss-trust').getAttribute('value'))
     assert.equal(trust(),100)
     await advance(10)
-    const afterSecond = 100 - [0.5, 1, 5][mode]
+    const afterSecond = 100 - [0.5, 1, 1][mode]
     assert.equal(trust(), afterSecond)
     assert.equal(score(), 1)
     await key('Space')
@@ -95,7 +95,7 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       timer.run()
       await wait()
     }
-    assert.equal(await tour(), mode === 2 ? 1 : 0, 'The second patrol uses the same minimum with different decay rates')
+    assert.equal(await tour(), 0, 'The cleared desk passes while trust is at least 50 percent')
     if (mode !== 2) {
       // Work screen, glasses equipped, all prohibited items stored.
       // Approach the shared threshold before an inspection and advance one game tick at a time.

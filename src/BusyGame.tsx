@@ -56,7 +56,7 @@ function inspectionProblem(state: State) {
   return ''
 
 }
-const modes=[{name:'轻松实习',multiplier:1,pace:1.35,decay:0.5,hunger:false,thirst:false,description:'巡查间隔长，无需管理饥饿和口渴。',note:'推荐新手体验',icon:Coffee},{name:'常态打工',multiplier:1.5,pace:1,decay:1,hunger:true,thirst:false,description:'标准巡查频率，只需留意饥饿值。',note:'经典挑战标准',icon:Flame},{name:'魔鬼周五',multiplier:2,pace:.65,decay:5,hunger:true,thirst:true,description:'巡查最快，同时留意饥饿和口渴。',note:'极限手速挑战',icon:ShieldAlert}]
+const modes=[{name:'轻松实习',multiplier:1,pace:1.35,decay:0.5,hunger:false,thirst:false,description:'巡查间隔长，无需管理饥饿和口渴。',note:'推荐新手体验',icon:Coffee},{name:'常态打工',multiplier:1.5,pace:1,decay:1,hunger:true,thirst:false,description:'标准巡查频率，只需留意饥饿值。',note:'经典挑战标准',icon:Flame},{name:'魔鬼周五',multiplier:2,pace:.65,decay:1,hunger:true,thirst:true,description:'巡查最快，同时留意饥饿和口渴。',note:'极限手速挑战',icon:ShieldAlert}]
 const rows=['企业云服务基础设施迭代','自动化客户运营与转化链路','数据合规与安全漏洞阻断系统','跨部门协作效率提升攻坚工程','AI 工程化产研效能平台研发','海外本地化支付与清算接入','核心用户增长与体验优化']
 export default function BusyGame(){
  const [started,setStarted]=useState(false),[mode,setMode]=useState(1);const config=modes[mode];
