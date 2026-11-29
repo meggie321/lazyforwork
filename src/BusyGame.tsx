@@ -8,8 +8,8 @@ const sipPoints = 0.05
 const tickMs = 100
 const shiftSeconds = 300
 const fullNeed = 10
-const thirstTick = 10_000 / tickMs
-const hungerTick = 30_000 / tickMs
+const thirstTick = 5_000 / tickMs
+const hungerTick = 10_000 / tickMs
 
 function NeedMeter({ type, value }: { type: 'thirst' | 'hunger'; value: number }) {
   const Icon = type === 'thirst' ? Droplet : Drumstick

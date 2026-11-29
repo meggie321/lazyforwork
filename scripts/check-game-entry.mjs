@@ -99,11 +99,13 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       // Approach the shared threshold before an inspection and advance one game tick at a time.
       const timer = [...intervals.values()].find(interval => interval.delay === 100)
       while (trust() > 51) {
-        if (Number(find('.need-meter.thirst').getAttribute('aria-valuenow')) <= 2) {
-          // Restore drinks between ticks and clear the desk again before the next inspection.
+        const need = type => Number(find('.need-meter.' + type).getAttribute('aria-valuenow'))
+        if (need('thirst') <= 2 || need('hunger') <= 2) {
+          // Refill both meters between ticks so this scenario can reach the trust threshold.
           if (!find('.drawer.closed')) await key('Digit1')
           await key('Digit1')
-          for (let sip = 0; sip < 8; sip++) await click('.cola')
+          for (let sip = need('thirst'); sip < 10; sip++) await click('.cola')
+          for (let bite = need('hunger'); bite < 10; bite++) await click('.noodles')
           await key('Digit1')
         }
         await advance(10)
