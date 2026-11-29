@@ -32,4 +32,5 @@
 .need-icons{display:flex;gap:3px}
 .need-icons svg{display:block;flex:none;fill:#51565b;stroke:#83888d;stroke-width:1.5}
 .need-meter.thirst .filled{fill:#2489e5;stroke:#a5ddff}
-.need-meter.hunger .filled{fill:#e7ae49;stroke:#fff4d6}
+.need-meter.hunger img{display:block;flex:none;object-fit:contain;filter:grayscale(1) brightness(.52)}
+.need-meter.hunger img.filled{filter:none}

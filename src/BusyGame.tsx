@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, Droplet, Drumstick, Glasses, Volume2, VolumeX, Flame, Zap, Code2, Mail, Pause, RotateCcw, Play, Coffee, ShieldAlert, Keyboard, Sparkles } from 'lucide-react'
+import { Archive, Droplet, Glasses, Volume2, VolumeX, Flame, Zap, Code2, Mail, Pause, RotateCcw, Play, Coffee, ShieldAlert, Keyboard, Sparkles } from 'lucide-react'
 import RulesPaper from './RulesPaper'
 import SnackButton from './SnackButton'
 import './busy.css'
@@ -12,14 +12,15 @@ const thirstTick = 5_000 / tickMs
 const hungerTick = 10_000 / tickMs
 
 function NeedMeter({ type, value }: { type: 'thirst' | 'hunger'; value: number }) {
-  const Icon = type === 'thirst' ? Droplet : Drumstick
   const label = type === 'thirst' ? '口渴值' : '饥饿值'
   return <div className={`need-meter ${type}`} role="meter" aria-label={label}
     aria-valuemin={0} aria-valuemax={fullNeed} aria-valuenow={value}>
     <span>{label}</span>
     <div className="need-icons" aria-hidden="true">
       {Array.from({length: fullNeed}, (_, i) =>
-        <Icon key={i} size={17} className={i < value ? 'filled' : ''}/>
+        type === 'thirst'
+          ? <Droplet key={i} size={17} className={i < value ? 'filled' : ''}/>
+          : <img key={i} className={i < value ? 'filled' : ''} src="/sprites/hunger-drumstick.png" width={17} height={17} alt=""/>
       )}
     </div>
   </div>
