@@ -39,6 +39,8 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
     }
     await click('.option-' + mode)
     await click('.start-shift')
+    assert.equal(Boolean(find('.need-meter.hunger')), mode !== 0)
+    assert.equal(Boolean(find('.need-meter.thirst')), mode === 2)
     const advance = async ticks => {
       const timer = [...intervals.values()].find(interval => interval.delay === 100)
       for (let i = 0; i < ticks; i++) timer.run()
@@ -99,13 +101,13 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       // Approach the shared threshold before an inspection and advance one game tick at a time.
       const timer = [...intervals.values()].find(interval => interval.delay === 100)
       while (trust() > 51) {
-        const need = type => Number(find('.need-meter.' + type).getAttribute('aria-valuenow'))
-        if (need('thirst') <= 2 || need('hunger') <= 2) {
-          // Refill both meters between ticks so this scenario can reach the trust threshold.
+        const hunger = find('.need-meter.hunger')
+        const mealsLeft = hunger ? Number(hunger.getAttribute('aria-valuenow')) : 10
+        if (mealsLeft <= 2) {
+          // Refill hunger so the inspection can reach the trust threshold.
           if (!find('.drawer.closed')) await key('Digit1')
           await key('Digit1')
-          for (let sip = need('thirst'); sip < 10; sip++) await click('.cola')
-          for (let bite = need('hunger'); bite < 10; bite++) await click('.noodles')
+          for (let bite = mealsLeft; bite < 10; bite++) await click('.noodles')
           await key('Digit1')
         }
         await advance(10)
