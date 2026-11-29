@@ -98,7 +98,16 @@ for (const [mode, multiplier] of [1, 1.5, 2].entries()) {
       // Work screen, glasses equipped, all prohibited items stored.
       // Approach the shared threshold before an inspection and advance one game tick at a time.
       const timer = [...intervals.values()].find(interval => interval.delay === 100)
-      while (trust() > 51) await advance(10)
+      while (trust() > 51) {
+        if (Number(find('.need-meter.thirst').getAttribute('aria-valuenow')) <= 2) {
+          // Restore drinks between ticks and clear the desk again before the next inspection.
+          if (!find('.drawer.closed')) await key('Digit1')
+          await key('Digit1')
+          for (let sip = 0; sip < 8; sip++) await click('.cola')
+          await key('Digit1')
+        }
+        await advance(10)
+      }
       for (let i=0; i<400 && find('.violations').querySelectorAll('.active').length<2; i++) {
         timer.run()
         await wait()

@@ -1,11 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, Glasses, Volume2, VolumeX, Flame, Zap, Code2, Mail, Pause, RotateCcw, Play, Coffee, ShieldAlert, Keyboard, Sparkles } from 'lucide-react'
+import { Archive, Droplet, Drumstick, Glasses, Volume2, VolumeX, Flame, Zap, Code2, Mail, Pause, RotateCcw, Play, Coffee, ShieldAlert, Keyboard, Sparkles } from 'lucide-react'
 import RulesPaper from './RulesPaper'
 import SnackButton from './SnackButton'
 import './busy.css'
 const arcadePointsPerSecond = 1
 const sipPoints = 0.05
 const tickMs = 100
+const shiftSeconds = 300
+const fullNeed = 10
+const thirstTick = 10_000 / tickMs
+const hungerTick = 30_000 / tickMs
+
+function NeedMeter({ type, value }: { type: 'thirst' | 'hunger'; value: number }) {
+  const Icon = type === 'thirst' ? Droplet : Drumstick
+  const label = type === 'thirst' ? '口渴值' : '饥饿值'
+  return <div className={`need-meter ${type}`} role="meter" aria-label={label}
+    aria-valuemin={0} aria-valuemax={fullNeed} aria-valuenow={value}>
+    <span>{label}</span>
+    <div className="need-icons" aria-hidden="true">
+      {Array.from({length: fullNeed}, (_, i) =>
+        <Icon key={i} size={17} className={i < value ? 'filled' : ''}/>
+      )}
+    </div>
+  </div>
+}
 const formatScore = (score: number) => Number(score.toFixed(2)).toString()
 const deskItems = [
   {id:'noodles', name:'热气牛肉面', points:5, violation:true},
@@ -20,8 +38,8 @@ const deskItems = [
 ] as const
 type DeskItem = (typeof deskItems)[number]
 type ItemId = DeskItem['id']
-type State={time:number;score:number;caught:number;work:boolean;stored:ItemId[];glasses:boolean;phase:number;next:number;side:number;toast:string;toastTime:number;wins:number;failed:boolean;ended:boolean;trust:number;usedGlasses:boolean;clutch:boolean}
-const initial=():State=>({time:300,score:0,caught:0,work:false,stored:[],glasses:false,phase:0,next:7,side:0,toast:'',toastTime:0,wins:0,failed:false,ended:false,trust:100,usedGlasses:false,clutch:false})
+type State={time:number;elapsedTicks:number;thirst:number;hunger:number;score:number;caught:number;work:boolean;stored:ItemId[];glasses:boolean;phase:number;next:number;side:number;toast:string;toastTime:number;wins:number;failed:boolean;ended:boolean;trust:number;usedGlasses:boolean;clutch:boolean}
+const initial=():State=>({time:shiftSeconds,elapsedTicks:0,thirst:fullNeed,hunger:fullNeed,score:0,caught:0,work:false,stored:[],glasses:false,phase:0,next:7,side:0,toast:'',toastTime:0,wins:0,failed:false,ended:false,trust:100,usedGlasses:false,clutch:false})
 function adjustTrust(value: number, change: number) {
   return Math.max(0, Math.min(100, Math.round((value + change) * 100) / 100))
 }
@@ -61,6 +79,8 @@ export default function BusyGame(){
      const equip = item.id === 'glasses'
      return {
        ...state, stored:consume ? state.stored : [...state.stored, item.id], score:state.score + points,
+       thirst:consume && drink ? Math.min(fullNeed, state.thirst + 1) : state.thirst,
+       hunger:consume && !drink ? Math.min(fullNeed, state.hunger + 1) : state.hunger,
        glasses:equip || state.glasses, usedGlasses:equip || state.usedGlasses,
        toast:equip ? '已戴上大眼墨镜' : `${consume ? (drink ? '喝了一口' : '吃了一口') : '已收起'}${item.name}（+${formatScore(points)}分）`, toastTime:1.2,
      }
@@ -85,12 +105,16 @@ export default function BusyGame(){
    if (!started || paused || g.ended) return
    const id = window.setInterval(() => setG(s => {
      if (s.ended) return s
-     const n = {...s,
+     const elapsedTicks = s.elapsedTicks + 1
+     const n = {...s, elapsedTicks,
+       thirst:s.thirst - Number(elapsedTicks % thirstTick === 0),
+       hunger:s.hunger - Number(elapsedTicks % hungerTick === 0),
        trust:adjustTrust(s.trust,-config.decay*tickMs/1000),
-       time:Math.max(0,s.time-.1), next:s.next-.1, toastTime:Math.max(0,s.toastTime-.1),
+       time:Math.max(0,(shiftSeconds * 1000 - elapsedTicks * tickMs) / 1000), next:s.next-.1, toastTime:Math.max(0,s.toastTime-.1),
        score:s.score + (s.work ? 0 : arcadePointsPerSecond*tickMs/1000*(s.glasses?2:1)),
      }
-     const level = Math.floor((300-s.time)/60)
+     if (n.thirst === 0 || n.hunger === 0) return {...n, ended:true}
+     const level = Math.floor((shiftSeconds-s.time)/60)
      const arriving = s.phase === 2 && n.next <= 0
      if ((arriving || s.phase === 3) && !s.failed) {
        const reason = inspectionProblem(n)
@@ -134,14 +158,15 @@ export default function BusyGame(){
  },[paused,g.ended,started,config])
  useEffect(()=>{if(!started||paused||g.ended)return;const id=window.setInterval(()=>{if(qte){if(qte.remaining<=.1){setQte(null);setG(s=>({...s,toast:'错过了同事的请求。',toastTime:1.5}))}else setQte(e=>e?{...e,remaining:e.remaining-.1}:null)}else if(g.phase===0&&qteWait<=.1){setQte({text:Math.random()>.5?'同事借笔：递出记号笔，别让老板发现你在摸鱼！':'茶水间八卦：点头回应，顺便留意老板动向！',remaining:5});setQteWait(30+Math.random()*20);beep(640)}else setQteWait(v=>Math.max(0,v-.1))},100);return()=>clearInterval(id)},[started,paused,g.ended,g.phase,qte,qteWait])
  useEffect(()=>{let nextStep=0,nextBeat=0,foot=0;const id=window.setInterval(()=>{const f=audioFlags.current;if(!f.started||f.paused||f.mute||!f.danger){nextStep=0;nextBeat=0;return}const now=Date.now(),near=f.phase>=3?1:Math.max(0,f.progress);const stepGap=f.phase===1?900:Math.max(280,720-near*420);if(now>=nextStep){beep(foot++%2?112:88,.08,.014+near*.018);nextStep=now+stepGap}if(f.phase>=2&&now>=nextBeat){beep(64,.13,.016+near*.026);window.setTimeout(()=>beep(56,.11,.013+near*.022),145);nextBeat=now+Math.max(410,1050-near*520)}},80);return()=>window.clearInterval(id)},[])
- const danger=g.phase>0&&g.phase<4;const bossProgress=g.phase===2?1-g.next/(Math.max(1.4,3-Math.floor((300-g.time)/60)*.3)*config.pace):g.phase===3?1:g.phase===4?Math.max(0,g.next/2.5):0;audioFlags.current={mute,started,paused,danger,phase:g.phase,progress:bossProgress,side:g.side}
+ const danger=g.phase>0&&g.phase<4;const bossProgress=g.phase===2?1-g.next/(Math.max(1.4,3-Math.floor((shiftSeconds-g.time)/60)*.3)*config.pace):g.phase===3?1:g.phase===4?Math.max(0,g.next/2.5):0;audioFlags.current={mute,started,paused,danger,phase:g.phase,progress:bossProgress,side:g.side}
  return <main className="replica-page"><div className="replica-wrap" ref={host} style={{height:1080*scale}}><div className="replica" style={{transform:`scale(${scale})`}}>
  <header className="hud"><div className="mode"><i/>{config.name} <b>×{config.multiplier}</b></div><div className="countdown">下班倒计时 <strong>{Math.floor(g.time/60).toString().padStart(2,'0')}:{Math.floor(g.time%60).toString().padStart(2,'0')}</strong></div><div className="violations">违规警告：{[1,2,3].map(i=><span key={i} className={g.caught>=i?'active':''}>{i}</span>)}</div><div className={`trust-meter ${tooLow(g.trust) ? 'low' : ''}`}>
    <label htmlFor="boss-trust">老板信任度 <strong>{g.trust}%</strong></label>
    <meter id="boss-trust" min={0} max={100} value={g.trust}/>
    <small>巡查需 ≥ {inspectionMinimum}%</small>
  </div><div className="score"><Flame size={25}/><span>摸鱼积分</span><strong>{formatScore(g.score)}</strong></div><button className="sound" onClick={()=>setMute(v=>!v)} aria-label="切换声音">{mute?<VolumeX/>:<Volume2/>}</button></header>
- <section className="hall"><div className="hall-art"/><div className="boss-erase"/>{g.phase>=2&&<div className={`walking-boss ${g.side?'from-right':''}`} style={{left:g.side?1220-bossProgress*360:-160+bossProgress*510}}><img className="boss-sprite" src="/sprites/boss-clean.png" alt=""/></div>}{danger&&<div className="warning-pill">ϟ 【心跳加速 · 脚步逼近中】切到工作屏，收好零食、饮料和手机！</div>}{qte&&!paused&&!g.ended&&<div className="qte-card"><strong>突发事件 · {qte.remaining.toFixed(1)}s</strong><span>{qte.text}</span><div><button onClick={()=>answerQte(true)}>立刻回应　+分</button><button onClick={()=>answerQte(false)}>忙着工作　跳过</button></div></div>}{g.toastTime>0&&<div className={`toast ${g.toast.includes('违规警告')?'bad':''}`}>{g.toast}</div>}<div className="hall-shade"/></section>
+ <section className="hall"><div className="hall-art"/>
+ <div className="needs-panel"><NeedMeter type="thirst" value={g.thirst}/><NeedMeter type="hunger" value={g.hunger}/></div><div className="boss-erase"/>{g.phase>=2&&<div className={`walking-boss ${g.side?'from-right':''}`} style={{left:g.side?1220-bossProgress*360:-160+bossProgress*510}}><img className="boss-sprite" src="/sprites/boss-clean.png" alt=""/></div>}{danger&&<div className="warning-pill">ϟ 【心跳加速 · 脚步逼近中】切到工作屏，收好零食、饮料和手机！</div>}{qte&&!paused&&!g.ended&&<div className="qte-card"><strong>突发事件 · {qte.remaining.toFixed(1)}s</strong><span>{qte.text}</span><div><button onClick={()=>answerQte(true)}>立刻回应　+分</button><button onClick={()=>answerQte(false)}>忙着工作　跳过</button></div></div>}{g.toastTime>0&&<div className={`toast ${g.toast.includes('违规警告')?'bad':''}`}>{g.toast}</div>}<div className="hall-shade"/></section>
  <section className="desktop"><div className="monitor"><div className="monitor-title"><div className="window-dots"><i/><i/><i/></div><b>【办公自动化终端】</b><span>{g.work?'Q4财报核心指标分析及预算分解表.xlsx':'快乐摸鱼 · 下班前的最后一局'}</span><Code2 size={21}/><Mail size={20}/></div>{g.work?<div className="spreadsheet"><div className="excel-title">Excel - 2026年Q4战略经营目标与损益平衡核算.xlsx <span>已保存</span></div><div className="formula">[公式] =SUM(C2:C18)*1.15　[数据透视表] 已刷新</div><table><thead><tr><th>#</th><th>业务项目指标</th><th>目标预算(万)</th><th>完成进度</th><th>评级</th></tr></thead><tbody>{rows.map((row,i)=><tr key={row}><td>{i+1}</td><td>{row}</td><td>{['1,280.00','840.50','420.00','310.00','2,150.00','695.00','980.00'][i]}</td><td>{[86,72,95,68,82,78,90][i]}%</td><td>{i%2?'执行中':'优秀'}</td></tr>)}</tbody></table><div className="sheet-tabs">Sheet1: 经营大盘 | Sheet2: 预算明细 | Sheet3: 成本穿透 <span>计算模式：自动</span></div></div>:<div className="slacking-screen"><div className="arcade-top">OFFICE ARCADE <span>摸鱼进行中 · 每秒 +{arcadePointsPerSecond*(g.glasses?2:1)} 分</span></div><div className="pixel-sun"/><div className="pixel-cloud">☁</div><div className="arcade-title">再 玩 一 局<span>工作什么的，等会再说。</span></div><div className="pixel-ground"/><div className="pixel-player">♟</div><div className="arcade-score">HIGH SCORE　{formatScore(g.score).padStart(6,'0')}</div></div>}<div className="terminal-status"><span>⊞ START</span><b>▪ {g.work?'正在全神贯注工作中':'正在快乐摸鱼中'}</b>{g.work&&<div className={`work-actions ${actionFx}`}><button onClick={()=>workAction('typing')}>⌨ 打字 [T] +0.1</button><button onClick={()=>workAction('enter')}>↵ 回车 [Enter] +0.5</button></div>}<time>17:{Math.floor(60-g.time/5).toString().padStart(2,'0')}</time></div></div>
  <div className="snack-tray">
    {deskItems.map(item => {
@@ -165,7 +190,7 @@ export default function BusyGame(){
  </button></section>
  {danger&&<><div className={`edge-alarm ${g.side?'right':''}`}/><div className="alert-icon">❗</div></>}
  <footer className="control-bar"><button disabled={!drawerAvailable} onClick={()=>action('drawer')}><Archive size={24}/>{drawerLabel} [1]</button><button onClick={()=>action('glasses')} className={g.glasses?'equipped':''}><Glasses size={24}/>{g.glasses?'摘下大眼墨镜':'戴大眼墨镜'} [2]</button><div className="player-state"><span>第一人称工位状态</span><b className={g.work?'':'slacking'}>▪ {g.glasses?'大眼墨镜 · 所有得分 ×2':g.work?'正在全神贯注伪装工作':'正在偷偷享受摸鱼时光'}</b></div><button className="switch-screen" onClick={()=>action('work')}><Zap size={35} fill="#ffcc29" color="#090909"/>{g.work?'切回摸鱼模式':'紧急切换工作'}（Space）</button><button className="pause-mini" onClick={()=>setPaused(p=>!p)} aria-label="暂停">{paused?<Play size={15}/>:<Pause size={15}/>}</button></footer>
- {(paused||g.ended)&&<div className="game-overlay"><div><span>假 装 很 忙</span><h1>{g.ended?(g.caught>=3?'摸鱼被抓，今日露馅！':g.score>=500?'准时下班 · 摸鱼大师':'终于下班了！'):'茶歇时间'}</h1><p>{g.ended?`摸鱼积分 ${formatScore(g.score)}　成功伪装 ${g.wins} 次　违规 ${g.caught} 次`:'游戏已暂停，按 Esc 继续'}</p>{g.ended&&<div className="achievement-list">{g.wins>=3&&<b>🏆 影帝打工人</b>}{g.clutch&&<b>⏱ 极限压哨</b>}{g.usedGlasses&&<b>🕶️ 伪装大师</b>}{qteWins>=3&&<b>🤝 社交达人</b>}{g.caught===0&&<b>✨ 零违规</b>}</div>}<button onClick={()=>{if(g.ended){setG(initial());setStarted(false);setQte(null);setQteWins(0);setQteWait(24)}setPaused(false)}}>{g.ended?<RotateCcw size={19}/>:<Play size={19}/>} {g.ended?'重新上班':'继续游戏'}</button></div></div>}
+ {(paused||g.ended)&&<div className="game-overlay"><div><span>假 装 很 忙</span><h1>{g.ended?(g.thirst===0?'口渴值耗尽 · 游戏失败':g.hunger===0?'饥饿值耗尽 · 游戏失败':g.caught>=3?'摸鱼被抓，今日露馅！':g.score>=500?'准时下班 · 摸鱼大师':'终于下班了！'):'茶歇时间'}</h1><p>{g.ended?`摸鱼积分 ${formatScore(g.score)}　成功伪装 ${g.wins} 次　违规 ${g.caught} 次`:'游戏已暂停，按 Esc 继续'}</p>{g.ended&&<div className="achievement-list">{g.wins>=3&&<b>🏆 影帝打工人</b>}{g.clutch&&<b>⏱ 极限压哨</b>}{g.usedGlasses&&<b>🕶️ 伪装大师</b>}{qteWins>=3&&<b>🤝 社交达人</b>}{g.caught===0&&<b>✨ 零违规</b>}</div>}<button onClick={()=>{if(g.ended){setG(initial());setStarted(false);setQte(null);setQteWins(0);setQteWait(24)}setPaused(false)}}>{g.ended?<RotateCcw size={19}/>:<Play size={19}/>} {g.ended?'重新上班':'继续游戏'}</button></div></div>}
  {!started&&<div className="entry-screen"><section className="entry-panel" aria-label="游戏难度选择"><RulesPaper/><div className="entry-tag"><Sparkles size={21}/>第一人称工位视角 · 心跳反应模拟</div><h1>假装很忙</h1><p className="entry-subtitle">PRETEND TO BE BUSY · 抽屉物理收纳 &amp; 动态心跳脚步声</p><div className="difficulty-heading"><strong><Zap size={21}/>【请选择巡查难度模式】</strong><span>不同模式对应专属积分结算倍率</span></div><div className="difficulty-options">{modes.map((item,i)=>{const Icon=item.icon;return <button key={item.name} className={`difficulty-option option-${i} ${mode===i?'selected':''}`} onClick={()=>setMode(i)} aria-pressed={mode===i}><div><strong><Icon size={21}/>{item.name}</strong><span>{item.multiplier.toFixed(1)}x倍率</span></div><p>{item.description}</p><small>• {item.note}</small></button>})}</div><div className="entry-shortcuts"><div><Keyboard size={23}/>【第一人称工位快捷键】</div><p>• 一键切屏（工作 ⇋ 摸鱼）：<b>空格键 Space</b> • 短按吃喝，长按收起　<b>1</b> {manualOnly?'摆回桌面':'全收 / 摆回'} • 大眼伪装墨镜：<b>数字键 2</b></p></div><button className="start-shift" onClick={()=>{beep(600);setG({...initial(),next:7*config.pace});setPaused(false);setStarted(true)}}><Play size={25} fill="currentColor"/>以「{config.name}」模式打卡开工</button></section></div>}
  </div></div>{started&&<p className="outside-hint">SPACE 切屏　·　{manualOnly?'短按吃喝 · 长按收起 · 1 摆回桌面':'短按吃喝 · 长按收起 · 1 全收 / 摆回'}　·　2 大眼伪装　·　ESC 暂停　｜　坚持到下班，别被老板发现。</p>}</main>
 }

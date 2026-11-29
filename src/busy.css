@@ -26,3 +26,10 @@
 /* Reuse the clean slats immediately below the baked-in alert in the office photo. */
 .hall-art::before{content:"";position:absolute;left:465px;top:0;width:505px;height:66px;background:inherit;background-position:-487px -163px}
 .hall .toast{top:52px}
+
+.needs-panel{position:absolute;z-index:4;top:14px;left:23px;display:grid;gap:7px;padding:10px 12px;background:#141619ed;border:1px solid #555b62;border-radius:8px;color:#faf9f4}
+.need-meter{display:flex;align-items:center;gap:10px;font:15px/1.3 "Microsoft YaHei",sans-serif}
+.need-icons{display:flex;gap:3px}
+.need-icons svg{display:block;flex:none;fill:#51565b;stroke:#83888d;stroke-width:1.5}
+.need-meter.thirst .filled{fill:#2489e5;stroke:#a5ddff}
+.need-meter.hunger .filled{fill:#e7ae49;stroke:#fff4d6}
