@@ -76,12 +76,12 @@ function readSnapshot(body) {
 async function routes(request, env, context) {
   const url = new URL(request.url)
   if (!url.pathname.startsWith(api)) return env.ASSETS.fetch(request)
-  if (!env.LIVE_DB || !env.SPECTATOR_KEY) return json({error:'实时观战服务尚未配置'},503)
+  if (!env.LIVE_DB || !env.SPECTATOR_KEY || !env.SPECTATOR_PASSWORD) return json({error:'实时观战服务尚未配置'},503)
   const path = url.pathname.slice(api.length)
   if (request.method === 'POST' && request.headers.get('origin') !== url.origin) return json({error:'请求来源无效'},403)
   if (path === 'session' && request.method === 'POST') {
     const body = await readBody(request)
-    if (!equal(body?.password,env.SPECTATOR_KEY)) return json({error:'管理员访问码不正确'},401)
+    if (!equal(body?.password,env.SPECTATOR_PASSWORD)) return json({error:'管理员访问码不正确'},401)
     const expires = String(Math.floor(Date.now()/1000)+lifetime)
     const value = expires+'.'+await sign(expires,env.SPECTATOR_KEY)
     return json({ok:true},200,{'set-cookie':sessionCookie+'='+value+'; Path=/; Max-Age='+lifetime+'; Secure; HttpOnly; SameSite=Strict'})
