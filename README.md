@@ -74,6 +74,6 @@ npx wrangler pages deploy dist --project-name=你的项目名称
 
 ## 管理员观战
 
-玩家打开首页开始对局，管理员在 `/admin/` 输入访问码。管理员可以跟随一局，查看游戏状态、点击位置和最近 40 条游戏操作。对局之间使用随机编号。状态和操作约每两秒同步，超过 12 秒没有更新就标为离线。过期对局不再显示。
+玩家打开首页开始对局，管理员在 `/admin/` 输入访问码。管理员可以跟随一局，查看游戏状态、点击位置和最近 40 条游戏操作。玩家可以在开场页注册或登录，登录后的对局会显示用户名。访客使用随机编号。状态和操作约每两秒同步，超过 12 秒没有更新就标为离线。过期对局不再显示。
 
-托管时用 Cloudflare Pages 的 Worker 模式。建立 D1 数据库，执行 `live/schema.sql`，在部署配置绑定为 `LIVE_DB`。在项目的加密变量中设置 `SPECTATOR_PASSWORD` 作为管理员访问码，并以独立生成的随机值设置 `SPECTATOR_KEY` 来签名登录会话。部署 Vite 生成的 `dist`，其中包含观战面板和受访问码保护的 API。
+托管时用 Cloudflare Pages 的 Worker 模式。建立 D1 数据库，先执行 `live/schema.sql`，再一次性执行 `live/player-accounts.sql`，在部署配置绑定为 `LIVE_DB`。在项目的加密变量中设置 `SPECTATOR_PASSWORD` 作为管理员访问码，并以独立生成的随机值设置 `SPECTATOR_KEY` 来签名管理员登录会话。另设独立的、持久保存的随机变量 `PLAYER_PASSWORD_KEY`，用于保护玩家密码。部署 Vite 生成的 `dist`，其中包含观战面板和受访问码保护的 API。

@@ -3,7 +3,7 @@ const modes=['轻松实习','常态打工','魔鬼周五']
 const phases=['安全时间','听到脚步','老板靠近','老板检查','老板离开']
 const names={noodles:'热气牛肉面',spicy:'红油辣条',chips:'脆脆薯片',phone:'摸鱼手机',fish:'木鱼',glasses:'大眼墨镜',tea:'波霸奶茶',cola:'冰镇可乐',coffee:'提神咖啡'}
 const format=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0')
-const keyFor=id=>'玩家 '+id.slice(0,6).toUpperCase()
+const keyFor=(id,name)=>name ? name + ' · ' + id.slice(0,6).toUpperCase() : '玩家 ' + id.slice(0,6).toUpperCase()
 const update=(id,text)=>{if(byId(id).textContent!==text)byId(id).textContent=text}
 let games=[],selected=null,lastPointer=null,timer=null,revision=0,loading=false
 async function api(path,body) {
@@ -30,7 +30,7 @@ function drawGames() {
     button.dataset.game=game.id
     button.setAttribute('aria-pressed',String(game.id===selected))
     const text=document.createElement('span'), small=document.createElement('small'), badge=document.createElement('mark')
-    text.textContent=keyFor(game.id)
+    text.textContent=keyFor(game.id,game.name)
     small.textContent=modes[game.mode]+' · '+format(game.time)
     badge.textContent=game.online?(game.paused?'暂停':'在线'):(game.ended?'已结束':'离线')
     badge.className=game.online?'online':''
@@ -39,9 +39,9 @@ function drawGames() {
   }
   update('roster-empty',visible.length?'':'暂时没有符合条件的对局。')
 }
-function drawDetail(id,{state:s,events,online,updated}) {
+function drawDetail(id,{name,state:s,events,online,updated}) {
   byId('detail').hidden=false;byId('hint').hidden=true
-  update('player',keyFor(id)+' · '+modes[s.mode])
+  update('player',keyFor(id,name)+' · '+modes[s.mode])
   update('connection',(online?(s.paused?'已暂停':'实时'):(s.ended?'已结束':'离线'))+' · '+new Date(updated).toLocaleTimeString('zh-CN'))
   update('clock','下班倒计时 '+format(s.time));update('trust','信任度 '+s.trust+'%');update('points','积分 '+s.score)
   update('phase',s.ended?'对局结束':s.paused?'暂停':phases[s.phase])
@@ -110,7 +110,7 @@ byId('games').onclick=event=>{
   const button=event.target.closest('[data-game]')
   if(!button)return
   selected=button.dataset.game
-  byId('detail').hidden=true;byId('hint').hidden=false;update('hint','正在连接 '+keyFor(selected)+'…')
+  byId('detail').hidden=true;byId('hint').hidden=false;update('hint','正在连接 '+keyFor(selected,games.find(game=>game.id===selected)?.name)+'…')
   drawGames();void poll()
 }
 void api('games').then(openPanel).catch(error=>{if(error.status!==401)update('login-status',error.message)})
