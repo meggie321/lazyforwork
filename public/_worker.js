@@ -189,13 +189,14 @@ async function routes(request, env, context) {
     return json({ok:true},200,{'set-cookie':sessionCookie+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict'})
   }
   if (path === 'update' && request.method === 'POST') {
+    const player = await currentPlayer(request,env.LIVE_DB)
+    if (!player) return json({error:'请先登录玩家账号'},401)
     const entry = readSnapshot(await readBody(request))
     if (!entry) return json({error:'无效对局状态'},400)
     const now = Date.now()
-    const player = await currentPlayer(request,env.LIVE_DB)
     await env.LIVE_DB.prepare(
       'INSERT INTO games (id,seq,mode,updated,ended,snapshot,events,player_id) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET seq=excluded.seq,updated=excluded.updated,ended=excluded.ended,snapshot=excluded.snapshot,events=excluded.events WHERE excluded.seq>games.seq AND games.ended=0 AND games.player_id IS excluded.player_id'
-    ).bind(entry.id,entry.seq,entry.state.mode,now,+entry.state.ended,JSON.stringify(entry.state),JSON.stringify(entry.events),player?.id ?? null).run()
+    ).bind(entry.id,entry.seq,entry.state.mode,now,+entry.state.ended,JSON.stringify(entry.state),JSON.stringify(entry.events),player.id).run()
     if (Math.random()<.02) context.waitUntil(env.LIVE_DB.prepare('DELETE FROM games WHERE updated<?').bind(now-retention).run())
     return new Response(null,{status:204})
   }

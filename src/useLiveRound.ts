@@ -12,7 +12,7 @@ type Round = {
   id:string; seq:number; eventId:number; marker:Marker | null; events:Action[]
 }
 
-export default function useLiveRound(started:boolean, snapshot:Snapshot) {
+export default function useLiveRound(started:boolean, snapshot:Snapshot, onSessionExpired?:()=>void) {
   const round = useRef<Round>()
   const current = useRef(snapshot)
   current.current = snapshot
@@ -24,6 +24,8 @@ export default function useLiveRound(started:boolean, snapshot:Snapshot) {
     const payload = JSON.stringify({id:session.id,seq:++session.seq,state,events:session.events})
     void window.fetch('/api/live/update',{method:'POST',headers:{'content-type':'application/json'},
       body:payload,keepalive:finished || state.ended
+    }).then(response => {
+      if (response.status === 401 && round.current === session) onSessionExpired?.()
     }).catch(() => {})
   }
 

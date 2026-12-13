@@ -34,22 +34,21 @@
 git clone https://github.com/meggie321/lazyforwork.git
 cd lazyforwork
 npm install
-npm run dev
+npm run build
 ```
 
-打开终端中显示的本地地址（默认 http://localhost:5180）。此游戏无需 API Key、数据库或后端服务。
+玩家登录需要 Pages Functions 和 D1。本地调试请配置下文所列的绑定与密钥，在本地 D1 执行两份 SQL，并用 `npx wrangler pages dev dist` 启动。
 
 ```sh
 npm test       # 检查开始页、难度、快捷键、全部道具奖励、双倍积分和抽屉收纳
 npm run build # 类型检查与生产构建
-npm run preview
 ```
 
-也可以使用 pnpm：`pnpm install --frozen-lockfile && pnpm dev`。
+也可以使用 pnpm 安装依赖与构建。
 
 ## 部署自己的版本
 
-`npm run build` 生成 `dist/`，可以直接部署到静态托管平台。Cloudflare Pages 支持直接上传该目录：
+`npm run build` 生成 `dist/`，配置下文的数据库绑定和密钥后，可直接上传到 Cloudflare Pages：
 
 ```sh
 npx wrangler login
@@ -74,6 +73,6 @@ npx wrangler pages deploy dist --project-name=你的项目名称
 
 ## 管理员观战
 
-玩家打开首页开始对局，管理员在 `/admin/` 输入访问码。管理员可以跟随一局，查看游戏状态、点击位置和最近 40 条游戏操作。玩家可以在开场页注册或登录，登录后的对局会显示用户名。访客使用随机编号。状态和操作约每两秒同步，超过 12 秒没有更新就标为离线。过期对局不再显示。
+玩家打开首页后需要登录或注册，才能开始对局，管理员在 `/admin/` 输入访问码。管理员可以跟随一局，查看游戏状态、点击位置和最近 40 条游戏操作。管理员可以在对局列表看到玩家的用户名。状态和操作约每两秒同步，超过 12 秒没有更新就标为离线。过期对局不再显示。
 
 托管时用 Cloudflare Pages 的 Worker 模式。建立 D1 数据库，先执行 `live/schema.sql`，再一次性执行 `live/player-accounts.sql`，在部署配置绑定为 `LIVE_DB`。在项目的加密变量中设置 `SPECTATOR_PASSWORD` 作为管理员访问码，并以独立生成的随机值设置 `SPECTATOR_KEY` 来签名管理员登录会话。另设独立的、持久保存的随机变量 `PLAYER_PASSWORD_KEY`，用于保护玩家密码。部署 Vite 生成的 `dist`，其中包含观战面板和受访问码保护的 API。
