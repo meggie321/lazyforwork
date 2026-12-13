@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT PRIMARY KEY NOT NULL,
+  seq INTEGER NOT NULL,
+  mode INTEGER NOT NULL,
+  updated INTEGER NOT NULL,
+  ended INTEGER NOT NULL,
+  snapshot TEXT NOT NULL,
+  events TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS games_updated ON games(updated);

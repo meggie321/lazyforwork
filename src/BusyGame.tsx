@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Archive, Droplet, Glasses, Volume2, VolumeX, Flame, Zap, Code2, Mail, Pause, RotateCcw, Play, Coffee, ShieldAlert, Keyboard, Sparkles } from 'lucide-react'
 import RulesPaper from './RulesPaper'
 import SnackButton from './SnackButton'
+import useLiveRound from './useLiveRound'
 import './busy.css'
 const arcadePointsPerSecond = 1
 const sipPoints = 0.05
@@ -65,6 +66,16 @@ export default function BusyGame(){
  const [g,setG]=useState(initial),[mute,setMute]=useState(false),[paused,setPaused]=useState(false),[scale,setScale]=useState(1);const host=useRef<HTMLDivElement>(null),audio=useRef<AudioContext|null>(null),audioFlags=useRef({mute:false,started:false,paused:false,danger:false,phase:0,progress:0,side:0});
  const buffers = useRef<Partial<Record<ClipName, Promise<AudioBuffer>>>>({})
  const stopWoodfish = useRef<() => void>(() => {})
+ const live = useLiveRound(started, {
+   mode,time:Math.ceil(g.time),elapsed:shiftSeconds-g.time,score:Number(g.score.toFixed(2)),
+   trust:g.trust,caught:g.caught,phase:g.phase,side:g.side,hunger:g.hunger,thirst:g.thirst,
+   stored:g.stored,work:g.work,glasses:g.glasses,paused,ended:g.ended,
+ })
+ const togglePause = () => {
+   if (g.ended) return
+   live.record(paused ? '继续游戏' : '暂停游戏')
+   setPaused(p => !p)
+ }
  const [qte,setQte]=useState<{text:string;remaining:number}|null>(null),[qteWait,setQteWait]=useState(24),[qteWins,setQteWins]=useState(0),[actionFx,setActionFx]=useState('');
 
  useEffect(()=>{const resize=()=>{if(host.current)setScale(host.current.clientWidth/1426)};resize();window.addEventListener('resize',resize);return()=>window.removeEventListener('resize',resize)},[])
@@ -108,6 +119,9 @@ export default function BusyGame(){
  const drawerLabel = manualOnly ? '摆回已收物品' : allStored ? '摆回桌面' : '一键收进抽屉'
  const useItem = (item: DeskItem, consume: boolean) => {
    if (!started || paused || g.ended) return
+   const drink = item.id === 'cola' || item.id === 'coffee' || item.id === 'tea'
+   const verb = item.id === 'fish' ? '敲木鱼' : item.id === 'glasses' ? '戴上大眼墨镜' : consume ? (drink ? '喝 '+item.name : '吃 '+item.name) : '收起 '+item.name
+   live.record(verb)
    if (item.id === 'fish') {
      stopWoodfish.current()
      stopWoodfish.current = playClip('woodfish')
@@ -116,7 +130,6 @@ export default function BusyGame(){
    }
    setG(state => {
      if (state.ended || state.stored.includes(item.id)) return state
-     const drink = item.id === 'cola' || item.id === 'coffee' || item.id === 'tea'
      const base = item.points * (drink ? 1 : config.multiplier)
      const points = base * (state.glasses ? 2 : 1)
      const equip = item.id === 'glasses'
@@ -131,6 +144,11 @@ export default function BusyGame(){
  }
  const action = (type:'work'|'drawer'|'glasses') => {
    if (!started || g.ended || paused) return
+   if (type === 'drawer' && !drawerAvailable) return
+   const label = type === 'drawer' ? drawerLabel : type === 'work'
+     ? (g.work ? '切到摸鱼屏幕' : '切到工作屏幕')
+     : (g.glasses ? '摘下大眼墨镜' : '戴上大眼墨镜')
+   live.record(label)
    beep(type === 'work' ? 460 : 700)
    setG(state => {
      if (type === 'drawer') {
@@ -141,9 +159,9 @@ export default function BusyGame(){
      return {...state, work:!state.work}
    })
  }
- const workAction=(kind:'typing'|'enter')=>{if(!started||paused||g.ended||!g.work)return;beep(kind==='typing'?560:760);setG(s=>({...s,trust:adjustTrust(s.trust,kind==='typing'?0.1:0.5),toast:kind==='typing'?'假装打字 · 信任度 +0.1':'敲下回车 · 信任度 +0.5',toastTime:1.5}));setActionFx(kind);window.setTimeout(()=>setActionFx(''),420)}
- const answerQte=(success:boolean)=>{if(!qte)return;setQte(null);if(success){beep(820);setQteWins(v=>v+1);setG(s=>({...s,score:s.score+25*config.multiplier*(s.glasses?2:1),toast:'反应及时！同事满意地走开了（+分）',toastTime:1.5}))}else setG(s=>({...s,toast:'跳过了同事的请求。',toastTime:1.5}))}
- useEffect(()=>{const key=(e:KeyboardEvent)=>{if(!started)return;if(['Space','Tab','Digit1','Digit2','Escape','KeyT','Enter'].includes(e.code)){e.preventDefault();if(e.repeat)return;if(e.code==='Escape')setPaused(p=>!p);else if(e.code==='KeyT')workAction('typing');else if(e.code==='Enter')workAction('enter');else action(e.code==='Digit1'?'drawer':e.code==='Digit2'?'glasses':'work')}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[g.ended,paused,mute,started,g.work])
+ const workAction=(kind:'typing'|'enter')=>{if(!started||paused||g.ended||!g.work)return;live.record(kind==='typing'?'假装打字':'假装敲回车');beep(kind==='typing'?560:760);setG(s=>({...s,trust:adjustTrust(s.trust,kind==='typing'?0.1:0.5),toast:kind==='typing'?'假装打字 · 信任度 +0.1':'敲下回车 · 信任度 +0.5',toastTime:1.5}));setActionFx(kind);window.setTimeout(()=>setActionFx(''),420)}
+ const answerQte=(success:boolean)=>{if(!qte)return;live.record(success?'回应同事':'跳过同事请求');setQte(null);if(success){beep(820);setQteWins(v=>v+1);setG(s=>({...s,score:s.score+25*config.multiplier*(s.glasses?2:1),toast:'反应及时！同事满意地走开了（+分）',toastTime:1.5}))}else setG(s=>({...s,toast:'跳过了同事的请求。',toastTime:1.5}))}
+ useEffect(()=>{const key=(e:KeyboardEvent)=>{if(!started)return;if(['Space','Tab','Digit1','Digit2','Escape','KeyT','Enter'].includes(e.code)){e.preventDefault();if(e.repeat)return;if(e.code==='Escape')togglePause();else if(e.code==='KeyT')workAction('typing');else if(e.code==='Enter')workAction('enter');else action(e.code==='Digit1'?'drawer':e.code==='Digit2'?'glasses':'work')}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[g.ended,paused,mute,started,g.work,g.glasses,drawerLabel,drawerAvailable])
  useEffect(() => {
    if (!started || paused || g.ended) return
    const id = window.setInterval(() => setG(s => {
@@ -217,7 +235,7 @@ export default function BusyGame(){
  }, [paused, mute, g.ended])
 
  const danger=g.phase>0&&g.phase<4;const bossProgress=g.phase===2?1-g.next/(Math.max(1.4,3-Math.floor((shiftSeconds-g.time)/60)*.3)*config.pace):g.phase===3?1:g.phase===4?Math.max(0,g.next/2.5):0;audioFlags.current={mute,started,paused,danger,phase:g.phase,progress:bossProgress,side:g.side}
- return <main className="replica-page"><div className="replica-wrap" ref={host} style={{height:1080*scale}}><div className="replica" style={{transform:`scale(${scale})`}}>
+ return <main className="replica-page"><div className="replica-wrap" ref={host} style={{height:1080*scale}}><div className="replica" onPointerDownCapture={live.markPointer} style={{transform:`scale(${scale})`}}>
  <header className="hud"><div className="mode"><i/>{config.name} <b>×{config.multiplier}</b></div><div className="countdown">下班倒计时 <strong>{Math.floor(g.time/60).toString().padStart(2,'0')}:{Math.floor(g.time%60).toString().padStart(2,'0')}</strong></div><div className="violations">违规警告：{[1,2,3].map(i=><span key={i} className={g.caught>=i?'active':''}>{i}</span>)}</div><div className={`trust-meter ${tooLow(g.trust) ? 'low' : ''}`}>
    <label htmlFor="boss-trust">老板信任度 <strong>{g.trust}%</strong></label>
    <meter id="boss-trust" min={0} max={100} value={g.trust}/>
@@ -229,6 +247,7 @@ export default function BusyGame(){
        void audio.current.resume().catch(() => {})
      } catch {}
    }
+   live.record(mute ? '开启音效' : '静音')
    setMute(!mute)
  }} aria-label="切换声音">{mute?<VolumeX/>:<Volume2/>}</button></header>
  <section className="hall"><div className="hall-art"/>
@@ -249,6 +268,7 @@ export default function BusyGame(){
      const label = edible ? item.name + '（短按吃喝，长按收起）' : item.id === 'glasses' ? '戴上大眼墨镜' : '收起' + item.name
      const Button = edible ? SnackButton : 'button'
      const holdProps = edible ? {onStore: () => {
+       live.record('长按收起 ' + item.name)
        setG(state => state.ended || state.stored.includes(item.id) ? state : {
          ...state, stored:[...state.stored, item.id], toast:'已收起' + item.name, toastTime:1.2,
        })
@@ -261,8 +281,8 @@ export default function BusyGame(){
  <button className={`drawer ${allStored ? 'closed' : ''}`} disabled={!drawerAvailable} onClick={()=>action('drawer')} aria-label={drawerLabel}>
    抽屉 {g.stored.length}/{deskItems.length}
  </button></section>
- <footer className="control-bar"><button disabled={!drawerAvailable} onClick={()=>action('drawer')}><Archive size={24}/>{drawerLabel} [1]</button><button onClick={()=>action('glasses')} className={g.glasses?'equipped':''}><Glasses size={24}/>{g.glasses?'摘下大眼墨镜':'戴大眼墨镜'} [2]</button><div className="player-state"><span>第一人称工位状态</span><b className={g.work?'':'slacking'}>▪ {g.glasses?'大眼墨镜 · 所有得分 ×2':g.work?'正在全神贯注伪装工作':'正在偷偷享受摸鱼时光'}</b></div><button className="switch-screen" onClick={()=>action('work')}><Zap size={35} fill="#ffcc29" color="#090909"/>{g.work?'切回摸鱼模式':'紧急切换工作'}（Space）</button><button className="pause-mini" onClick={()=>setPaused(p=>!p)} aria-label="暂停">{paused?<Play size={15}/>:<Pause size={15}/>}</button></footer>
+ <footer className="control-bar"><button disabled={!drawerAvailable} onClick={()=>action('drawer')}><Archive size={24}/>{drawerLabel} [1]</button><button onClick={()=>action('glasses')} className={g.glasses?'equipped':''}><Glasses size={24}/>{g.glasses?'摘下大眼墨镜':'戴大眼墨镜'} [2]</button><div className="player-state"><span>第一人称工位状态</span><b className={g.work?'':'slacking'}>▪ {g.glasses?'大眼墨镜 · 所有得分 ×2':g.work?'正在全神贯注伪装工作':'正在偷偷享受摸鱼时光'}</b></div><button className="switch-screen" onClick={()=>action('work')}><Zap size={35} fill="#ffcc29" color="#090909"/>{g.work?'切回摸鱼模式':'紧急切换工作'}（Space）</button><button className="pause-mini" onClick={togglePause} aria-label="暂停">{paused?<Play size={15}/>:<Pause size={15}/>}</button></footer>
  {(paused||g.ended)&&<div className="game-overlay"><div><span>假 装 很 忙</span><h1>{g.ended?(g.thirst===0?'口渴值耗尽 · 游戏失败':g.hunger===0?'饥饿值耗尽 · 游戏失败':g.caught>=3?'摸鱼被抓，今日露馅！':g.score>=500?'准时下班 · 摸鱼大师':'终于下班了！'):'茶歇时间'}</h1><p>{g.ended?`摸鱼积分 ${formatScore(g.score)}　成功伪装 ${g.wins} 次　违规 ${g.caught} 次`:'游戏已暂停，按 Esc 继续'}</p>{g.ended&&<div className="achievement-list">{g.wins>=3&&<b>🏆 影帝打工人</b>}{g.clutch&&<b>⏱ 极限压哨</b>}{g.usedGlasses&&<b>🕶️ 伪装大师</b>}{qteWins>=3&&<b>🤝 社交达人</b>}{g.caught===0&&<b>✨ 零违规</b>}</div>}<button onClick={()=>{if(g.ended){setG(initial());setStarted(false);setQte(null);setQteWins(0);setQteWait(24)}setPaused(false)}}>{g.ended?<RotateCcw size={19}/>:<Play size={19}/>} {g.ended?'重新上班':'继续游戏'}</button></div></div>}
- {!started&&<div className="entry-screen"><section className="entry-panel" aria-label="游戏难度选择"><RulesPaper/><div className="entry-tag"><Sparkles size={21}/>第一人称工位视角 · 心跳反应模拟</div><h1>假装很忙</h1><p className="entry-subtitle">PRETEND TO BE BUSY · 抽屉物理收纳 &amp; 动态心跳脚步声</p><div className="difficulty-heading"><strong><Zap size={21}/>【请选择巡查难度模式】</strong><span>不同模式对应专属积分结算倍率</span></div><div className="difficulty-options">{modes.map((item,i)=>{const Icon=item.icon;return <button key={item.name} className={`difficulty-option option-${i} ${mode===i?'selected':''}`} onClick={()=>setMode(i)} aria-pressed={mode===i}><div><strong><Icon size={21}/>{item.name}</strong><span>{item.multiplier.toFixed(1)}x倍率</span></div><p>{item.description}</p><small>• {item.note}</small></button>})}</div><div className="entry-shortcuts"><div><Keyboard size={23}/>【第一人称工位快捷键】</div><p>• 一键切屏（工作 ⇋ 摸鱼）：<b>空格键 Space</b> • 短按吃喝，长按收起　<b>1</b> {manualOnly?'摆回桌面':'全收 / 摆回'} • 大眼伪装墨镜：<b>数字键 2</b></p></div><button className="start-shift" onClick={()=>{beep(600);setG({...initial(),next:7*config.pace});setPaused(false);setStarted(true)}}><Play size={25} fill="currentColor"/>以「{config.name}」模式打卡开工</button></section></div>}
+ {!started&&<div className="entry-screen"><section className="entry-panel" aria-label="游戏难度选择"><RulesPaper/><div className="entry-tag"><Sparkles size={21}/>第一人称工位视角 · 心跳反应模拟</div><h1>假装很忙</h1><p className="entry-subtitle">PRETEND TO BE BUSY · 抽屉物理收纳 &amp; 动态心跳脚步声</p><div className="difficulty-heading"><strong><Zap size={21}/>【请选择巡查难度模式】</strong><span>不同模式对应专属积分结算倍率</span></div><div className="difficulty-options">{modes.map((item,i)=>{const Icon=item.icon;return <button key={item.name} className={`difficulty-option option-${i} ${mode===i?'selected':''}`} onClick={()=>setMode(i)} aria-pressed={mode===i}><div><strong><Icon size={21}/>{item.name}</strong><span>{item.multiplier.toFixed(1)}x倍率</span></div><p>{item.description}</p><small>• {item.note}</small></button>})}</div><div className="entry-shortcuts"><div><Keyboard size={23}/>【第一人称工位快捷键】</div><p>• 一键切屏（工作 ⇋ 摸鱼）：<b>空格键 Space</b> • 短按吃喝，长按收起　<b>1</b> {manualOnly?'摆回桌面':'全收 / 摆回'} • 大眼伪装墨镜：<b>数字键 2</b></p></div><button className="start-shift" onClick={()=>{beep(600);setG({...initial(),next:7*config.pace});setPaused(false);setStarted(true)}}><Play size={25} fill="currentColor"/>以「{config.name}」模式打卡开工</button><p className="spectator-notice">开工后，本站管理员可观战本局，并看到你在游戏内的点击和操作。</p></section></div>}
  </div></div>{started&&<p className="outside-hint">SPACE 切屏　·　{manualOnly?'短按吃喝 · 长按收起 · 1 摆回桌面':'短按吃喝 · 长按收起 · 1 全收 / 摆回'}　·　2 大眼伪装　·　ESC 暂停　｜　坚持到下班，别被老板发现。</p>}</main>
 }

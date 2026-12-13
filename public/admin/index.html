@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实时观战 · 假装很忙</title>
+<link rel="stylesheet" href="./panel.css">
+<script src="./panel.js" defer></script>
+</head>
+<body>
+<header class="top"><div><strong>假装很忙</strong><span>管理员</span></div><nav><a href="/">玩家版</a><button id="logout" hidden>退出登录</button></nav></header>
+<main>
+<section id="signin" class="login panel">
+  <h1>管理员登录</h1>
+  <p>输入访问码，查看目前的对局。</p>
+  <form id="login"><label for="password">管理员访问码</label>
+    <input id="password" type="password" name="password" autocomplete="current-password" required maxlength="128">
+    <button type="submit">进入观战面板</button>
+  </form>
+  <p id="login-status" role="status"></p>
+</section>
+<section id="dashboard" hidden>
+  <div class="heading"><h1>实时观战</h1><p id="status" role="status">正在读取对局</p></div>
+  <div class="layout">
+    <aside class="panel roster">
+      <h2>玩家对局</h2>
+      <label class="filter"><input type="checkbox" id="online-only" checked> 只看在线</label>
+      <p id="roster-empty"></p><ul id="games"></ul>
+    </aside>
+    <section class="panel viewer" aria-label="当前观战">
+      <p id="hint">选中左侧的玩家，就能跟随查看操作。</p>
+      <div id="detail" hidden>
+        <div class="detail-title"><h2 id="player"></h2><span id="connection"></span></div>
+        <div class="scene" aria-label="游戏状态预览">
+          <div class="mini-hud"><span id="clock"></span><span id="trust"></span><span id="points"></span></div>
+          <div class="hall">
+            <div id="alarm" hidden></div><img class="boss" id="boss" src="/sprites/boss-clean.png" alt="" hidden>
+            <span id="phase"></span>
+          </div>
+          <div class="desk">
+            <div id="monitor" class="screen">
+              <div class="screen-title" id="screen-title"></div>
+              <div class="screen-body"></div>
+            </div>
+            <div id="props" aria-label="桌面物品"></div>
+          </div>
+          <div class="scene-controls" id="controls"></div>
+          <span id="pointer" hidden aria-hidden="true"></span>
+        </div>
+        <div class="metrics" id="metrics"></div>
+        <h3>最近操作</h3><ol id="actions"></ol>
+      </div>
+    </section>
+  </div>
+</section>
+</main>
+</body></html>
